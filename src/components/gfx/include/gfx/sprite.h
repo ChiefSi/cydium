@@ -30,19 +30,26 @@ struct Sprite
   }
 
   // Draws a frame with its top-left corner at (x, y), mirrored left to right
-  // if `flip`; pixel value v becomes palette index first + v - 1. Clipped
-  // like any canvas drawing. Returns the area it may have touched.
-  Rect draw(Canvas& c, int frame, int x, int y, uint8_t first, bool flip = false) const
+  // if `flip`, each pixel as a scale x scale block; pixel value v becomes
+  // palette index first + v - 1. Clipped like any canvas drawing. Returns
+  // the area it may have touched.
+  Rect draw(Canvas& c, int frame, int x, int y, uint8_t first, bool flip = false,
+            int scale = 1) const
   {
     const uint8_t* f = pixels + static_cast<int>(frame % frames) * w * h;
     for (int row = 0; row < h; ++row)
       for (int col = 0; col < w; ++col)
       {
         const uint8_t v = f[row * w + (flip ? w - 1 - col : col)];
-        if (v)
-          c.pixel(x + col, y + row, static_cast<uint8_t>(first + v - 1));
+        if (!v)
+          continue;
+        const uint8_t index = static_cast<uint8_t>(first + v - 1);
+        if (scale == 1)
+          c.pixel(x + col, y + row, index);
+        else
+          c.fill_rect({x + col * scale, y + row * scale, scale, scale}, index);
       }
-    return {x, y, w, h};
+    return {x, y, w * scale, h * scale};
   }
 };
 

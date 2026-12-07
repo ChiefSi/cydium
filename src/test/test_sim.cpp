@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <cstring>
 
+#include "aquarium.h"
 #include "colliders.h"
 #include "dwarves.h"
 #include "gfx.h"
@@ -251,6 +253,64 @@ void test_colliders_grab_by_touch()
   TEST_ASSERT_NULL(m.take_started_event());
 }
 
+void test_aquarium_runs()
+{
+  aquarium::Aquarium a;
+  TEST_ASSERT_EQUAL(3, a.event_count());
+  exercise(a);
+}
+
+void test_aquarium_fish_and_events()
+{
+  using Kind = aquarium::Aquarium::Kind;
+  FakeSurface s;
+  sim::Manager m(s, 21);
+  aquarium::Aquarium a;
+  m.add(a);
+  TEST_ASSERT_TRUE(m.select(0));
+  m.set_event_frequency(sim::Frequency::kOff);
+  TEST_ASSERT_TRUE(a.creatures() >= 8 && a.creatures() <= 18);
+
+  // A tap drops food; whoever likes it eats it (or it settles and goes).
+  m.tap(120, 100);
+  TEST_ASSERT_TRUE(a.food() > 0);
+  for (int i = 0; i < 900 && a.food() > 0; ++i)  // up to 30 s
+    m.step(33);
+  TEST_ASSERT_EQUAL(0, a.food());
+
+  // Each event runs, then ends; at a feeding, all kinds of food fall and
+  // some get eaten.
+  for (int e = 0; e < a.event_count(); ++e)
+  {
+    const int eaten = a.eaten();
+    m.trigger(e);
+    m.step(33);
+    TEST_ASSERT_EQUAL_STRING(m.event_name(e), m.take_started_event());
+    TEST_ASSERT_TRUE(a.event_running());
+    for (int i = 0; i < 2000 && a.event_running(); ++i)
+      m.step(33);
+    TEST_ASSERT_FALSE(a.event_running());
+    if (e == 0)
+      TEST_ASSERT_TRUE(a.eaten() > eaten);
+    if (e == 1)  // the shark: the swimmers kept clear of its snout
+      TEST_ASSERT_TRUE(a.closest_to_shark() > 10.0f);
+  }
+
+  // Over ten minutes creatures come and go, never crowding the tank, and
+  // there is never more than one starfish.
+  int most = 0;
+  for (int i = 0; i < 18000; ++i)
+  {
+    m.step(33);
+    most = std::max(most, a.creatures());
+    TEST_ASSERT_TRUE(a.count(Kind::kStarfish) <= 1);
+  }
+  TEST_ASSERT_TRUE(a.arrivals() > 10);
+  TEST_ASSERT_TRUE(a.departures() > 10);
+  TEST_ASSERT_TRUE(most <= 20);
+  TEST_ASSERT_TRUE(a.creatures() > 0);
+}
+
 void test_space_runs()
 {
   space::Space sp;
@@ -430,6 +490,8 @@ void run_sim_tests()
   RUN_TEST(test_manager_handles_failed_begin);
   RUN_TEST(test_colliders_runs);
   RUN_TEST(test_colliders_grab_by_touch);
+  RUN_TEST(test_aquarium_runs);
+  RUN_TEST(test_aquarium_fish_and_events);
   RUN_TEST(test_space_runs);
   RUN_TEST(test_space_ships_and_events);
   RUN_TEST(test_dwarves_runs);

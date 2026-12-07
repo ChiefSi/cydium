@@ -27,6 +27,7 @@ add_executable(host_tests
     "${components}/gfx/layer.cpp"
     "${components}/sim/events.cpp"
     "${components}/sim/manager.cpp"
+    "${components}/sims/aquarium/aquarium.cpp"
     "${components}/sims/colliders/colliders.cpp"
     "${components}/sims/colliders/field.cpp"
     "${components}/sims/space/space.cpp"
@@ -40,6 +41,7 @@ target_include_directories(host_tests PRIVATE
     "${components}/gfx/include"
     "${components}/touch/include"
     "${components}/sim/include"
+    "${components}/sims/aquarium/include"
     "${components}/sims/colliders/include"
     "${components}/sims/space/include"
     "${components}/sims/dwarves/include")
@@ -67,6 +69,12 @@ foreach(ship dart shuttle hauler wedge saucer seedship cube explorer tramp)
     string(TOUPPER "${first}" first)
     string(SUBSTRING "${ship}" 1 -1 rest)
     host_sprite("${components}/sims/space/ships/${ship}.png" "k${first}${rest}" --frames 2)
+endforeach()
+foreach(fish tetra lemon ember clownfish goldfish puffer puffed prawn seahorse starfish lobster hermit shark)
+    string(SUBSTRING "${fish}" 0 1 first)
+    string(TOUPPER "${first}" first)
+    string(SUBSTRING "${fish}" 1 -1 rest)
+    host_sprite("${components}/sims/aquarium/fish/${fish}.png" "k${first}${rest}" --frames 2)
 endforeach()
 add_custom_target(host_sprites DEPENDS ${sprite_headers})
 add_dependencies(host_tests host_sprites)

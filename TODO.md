@@ -38,6 +38,9 @@ isn't timing-accurate.
       that overflow.
 - [x] Sprite pipeline: first real use of cyd_add_sprite() in the firmware
       build (Space's ships).
+- [ ] Aquarium: the creatures read at double size; the kelp reads green;
+      the three foods tell apart; water bands, light beams and sand on the
+      panel; frame rate with everything moving.
 - [ ] Panel tearing: no frame sync, so fast full-screen motion tears (worst
       in portrait, where this panel refreshes across the screen). Try
       `CONFIG_CYD_LCD_PCLK_MHZ=60` or `80` in sdkconfig.defaults (TFT pins are

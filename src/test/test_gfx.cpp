@@ -198,6 +198,16 @@ void test_sprite_pipeline()
   TEST_ASSERT_EQUAL(100, layer.row(5)[9]);
   TEST_ASSERT_EQUAL(102, layer.row(6)[8]);
   TEST_ASSERT_EQUAL(7, layer.row(6)[11]);
+
+  // At double size each pixel is a 2x2 block.
+  layer.clear(7);
+  const gfx::Rect r = s.draw(c, 0, 20, 20, 100, false, 2);
+  TEST_ASSERT_EQUAL(8, r.w);
+  TEST_ASSERT_EQUAL(6, r.h);
+  TEST_ASSERT_EQUAL(7, layer.row(20)[21]);    // frame 0's top-left is clear
+  TEST_ASSERT_EQUAL(100, layer.row(20)[22]);  // .RR. : the first red pixel
+  TEST_ASSERT_EQUAL(100, layer.row(21)[23]);
+  TEST_ASSERT_EQUAL(101, layer.row(22)[22]);  // RGGR: green below it
 }
 
 }  // namespace
