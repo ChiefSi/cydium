@@ -3,7 +3,7 @@
 Status (2026-11-20): Phases 1 and 2 are done. Phase 3 has started (the
 `sim` framework with two demo scenes, Bounce and Starfield, chosen from the
 menu) and so has Phase 4 (the menu with Simulation, About and display
-settings). Walkers (Phase 7) is in, ahead of the rest. Deviations from this
+settings). Dwarves (Phase 7) is in, ahead of the rest. Deviations from this
 plan so far:
 
 - **Orientation:** landscape (320×240) is supported as well as portrait, as a
@@ -20,7 +20,7 @@ plan so far:
 - **Emulator:** not in the original plan. `./build.sh` also builds the
   image for IDF's `linux` target, with the screen on a local web page and
   the mouse as touch (`components/emulator`).
-- **Walkers:** levels are generated as a stack of floors, each with a
+- **Dwarves:** levels are generated as a stack of floors, each with a
   challenge that has a known fix (dig, build over a stalagmite or granite
   block or across a gap or lava pit, bash through a column up to the floor
   above, a ladder down a
@@ -37,7 +37,7 @@ Firmware for the ESP32-2432S028R ("Cheap Yellow Display", CYD), written in C++
 on **plain ESP-IDF** (no Arduino layer). It runs a set of ambient pixel-art
 simulations at the panel's full native resolution:
 
-- **2D:** aquarium, space, traffic junction, walkers.
+- **2D:** aquarium, space, traffic junction, dwarves.
 - **Isometric:** countryside, cityscape.
 
 Each simulation has its own random events, which can also be triggered by hand
@@ -47,7 +47,7 @@ microSD card for editable settings and extra assets.
 ## Requirements
 
 1. **Simulations**
-   - 2D: aquarium, space, traffic junction, walkers. "Walkers" is an original
+   - 2D: aquarium, space, traffic junction, dwarves. "Dwarves" is an original
      scene with Lemmings-style mechanics (small creatures that walk, fall,
      climb, dig and build), not a copy of that game's name, sprites or levels.
    - Isometric: countryside, cityscape.
@@ -272,7 +272,7 @@ components/
   sim/                   Simulation interface, SimulationManager, EventScheduler
   ui/                    Menu pages, Toast, clock overlay
   sims/
-    aquarium/ space/ traffic/ walkers/          (2D)
+    aquarium/ space/ traffic/ dwarves/          (2D)
     iso/ countryside/ cityscape/                (isometric)
 test/                    host unit tests for gfx, sim logic, event scheduler
 assets/                  source sprite sheets and palettes + conversion script
@@ -362,7 +362,7 @@ belong to the renderer and are shared. Simulations use `esp_random()`
 | Aquarium | fish, plants, bubbles, animated water | feeding, visitor at the glass, plankton bloom, shark pass |
 | Space | parallax starfield, planets, drifting ships | meteor shower, comet, supernova flash, convoy flyby |
 | Traffic junction | 4-way crossroads, light cycle, queuing cars, pedestrians | emergency vehicle (cars pull over), rush hour, breakdown, rain |
-| Walkers | small creatures on platform terrain; they walk, fall, climb, dig and build | spawner opens, flood, bridge builder, digging spree |
+| Dwarves | small creatures on platform terrain; they walk, fall, climb, dig and build | spawner opens, flood, bridge builder, digging spree |
 
 Taps are scene-specific, for example drop food in the aquarium or toggle a
 traffic light.
@@ -447,7 +447,7 @@ Each phase can ship on its own.
 5. **Events.** `EventScheduler` with host tests, toasts, and the aquarium's
    events.
 6. **SD card.** Mounting, settings override, asset loading, screenshots.
-7. **Remaining 2D simulations.** Space, traffic junction, walkers.
+7. **Remaining 2D simulations.** Space, traffic junction, dwarves.
 8. **Isometric.** `iso` component, asset pipeline, countryside, cityscape.
 9. **Clock.** Wi-Fi/SNTP, day/night tint, clock overlay.
 

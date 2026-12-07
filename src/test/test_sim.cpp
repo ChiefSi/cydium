@@ -1,11 +1,11 @@
 #include <cstring>
 
 #include "bounce.h"
+#include "dwarves.h"
 #include "gfx.h"
 #include "sim.h"
 #include "starfield.h"
 #include "unity.h"
-#include "walkers.h"
 
 namespace
 {
@@ -229,9 +229,9 @@ void test_starfield_runs()
   exercise(sf);
 }
 
-void test_walkers_runs()
+void test_dwarves_runs()
 {
-  walkers::Walkers w;
+  dwarves::Dwarves w;
   TEST_ASSERT_EQUAL(1, w.action_count());  // Next level
   exercise(w);
 }
@@ -245,5 +245,5 @@ void run_sim_tests()
   RUN_TEST(test_manager_handles_failed_begin);
   RUN_TEST(test_bounce_runs);
   RUN_TEST(test_starfield_runs);
-  RUN_TEST(test_walkers_runs);
+  RUN_TEST(test_dwarves_runs);
 }

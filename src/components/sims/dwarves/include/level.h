@@ -7,22 +7,22 @@
 #include "terrain.h"
 #include "world.h"
 
-namespace walkers
+namespace dwarves
 {
 
-// One move of a level's solution: give `skill` to a walker whose feet are on
+// One move of a level's solution: give `skill` to a dwarf whose feet are on
 // row `y` within [x0, x1] (and facing `dir`, unless 0). The step has worked
-// once any walker's feet reach `success`.
+// once any dwarf's feet reach `success`.
 struct PlanStep
 {
   Skill skill;
   int8_t dir;
   int8_t after;   // step that must have worked first, or -1
-  bool critical;  // walkers die if it comes too late
+  bool critical;  // dwarves die if it comes too late
   int16_t y;
   int16_t x0;
   int16_t x1;
-  gfx::Rect success;  // a walker here; for a wall builder, a solid pixel here
+  gfx::Rect success;  // a dwarf here; for a wall builder, a solid pixel here
 };
 
 struct Level
@@ -43,7 +43,7 @@ struct Level
   int lava_count = 0;
 };
 
-// How much of a kind of feature levels get: the Walkers Lava and Walls
+// How much of a kind of feature levels get: the Dwarves Lava and Walls
 // settings.
 enum class Amount : uint8_t
 {
@@ -65,4 +65,4 @@ struct Options
 bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* out,
               const Options& options = {});
 
-}  // namespace walkers
+}  // namespace dwarves

@@ -2,17 +2,17 @@
 
 #include <cstdlib>
 
-namespace walkers
+namespace dwarves
 {
 namespace
 {
 
-constexpr int kApproach = 48;  // start aiming at walkers this close to a zone
+constexpr int kApproach = 48;  // start aiming at dwarves this close to a zone
 constexpr int kMaxHover = 6 * kTicksPerSecond;
 constexpr int kMaxTicks = 8 * 60 * kTicksPerSecond;  // verify(): give up after
 
 // On the floor whose walking row is y, allowing for its 0-2 px roughness.
-bool on_row(const Walker& w, int y)
+bool on_row(const Dwarf& w, int y)
 {
   return std::abs(w.y - y) <= 3;
 }
@@ -30,12 +30,12 @@ void Autopilot::start(const Level& level, uint32_t seed, int attempt, bool check
   step_ = -1;
 }
 
-bool Autopilot::in_zone(const PlanStep& s, const Walker& w) const
+bool Autopilot::in_zone(const PlanStep& s, const Dwarf& w) const
 {
   return on_row(w, s.y) && w.x >= s.x0 && w.x <= s.x1 && (s.dir == 0 || w.dir == s.dir);
 }
 
-int Autopilot::approach(const PlanStep& s, const Walker& w) const
+int Autopilot::approach(const PlanStep& s, const Dwarf& w) const
 {
   if (!on_row(w, s.y) || (w.state != State::kWalking && w.state != State::kFalling))
     return -1;
@@ -61,7 +61,7 @@ void Autopilot::update_steps(const World& world)
     StepState& st = steps_[i];
     if (st.cooldown > 0)
       --st.cooldown;
-    // Done while its effect holds: a wall standing, or a walker through.
+    // Done while its effect holds: a wall standing, or a dwarf through.
     bool ok = false;
     if (s.skill == Skill::kWaller)
     {
@@ -72,7 +72,7 @@ void Autopilot::update_steps(const World& world)
     {
       for (int j = 0; j < world.count() && !ok; ++j)
       {
-        const Walker& w = world.walker(j);
+        const Dwarf& w = world.dwarf(j);
         ok = w.state != State::kDead && s.success.contains(w.x, w.y);
       }
     }
@@ -81,7 +81,7 @@ void Autopilot::update_steps(const World& world)
       st.done = false;  // knocked down: build another
     if (st.done || st.assigned < 0)
       continue;
-    const Walker& w = world.walker(st.assigned);
+    const Dwarf& w = world.dwarf(st.assigned);
     const bool busy = w.state == State::kDigging || w.state == State::kBuilding ||
                       w.state == State::kShrugging || w.state == State::kBashing ||
                       w.state == State::kWalling || w.state == State::kUnrolling ||
@@ -101,9 +101,9 @@ bool Autopilot::step_ready(int i) const
   return !st.done && st.assigned < 0 && st.cooldown == 0 && (s.after < 0 || steps_[s.after].done);
 }
 
-void Autopilot::aim(int walker, Skill skill, int step, bool critical)
+void Autopilot::aim(int dwarf, Skill skill, int step, bool critical)
 {
-  target_ = walker;
+  target_ = dwarf;
   skill_ = skill;
   step_ = step;
   wait_ = 0;
@@ -130,7 +130,7 @@ void Autopilot::aim(int walker, Skill skill, int step, bool critical)
 
 bool Autopilot::choose(const World& world)
 {
-  // Plan steps in route order; the nearest walker coming up to each zone.
+  // Plan steps in route order; the nearest dwarf coming up to each zone.
   for (int i = 0; i < level_->step_count; ++i)
   {
     if (!step_ready(i))
@@ -140,14 +140,14 @@ bool Autopilot::choose(const World& world)
     int best_d = 1 << 30;
     for (int j = 0; j < world.count(); ++j)
     {
-      const Walker& w = world.walker(j);
+      const Dwarf& w = world.dwarf(j);
       if (!world.can_assign(j, s.skill))
         continue;
       bool taken = false;
       for (int k = 0; k < level_->step_count; ++k)
         taken = taken || (steps_[k].assigned == j && !steps_[k].done);
       int d = taken ? -1 : approach(s, w);
-      // Skip walkers that would be out of the zone before the click: thinking
+      // Skip dwarves that would be out of the zone before the click: thinking
       // plus the cursor's flight (the slowest when checking, else the least).
       const int exit = w.dir > 0 ? s.x1 - w.x : w.x - s.x0;
       const int lead = checking_ ? (s.critical ? 5 + 6 : 12 + 8) : (s.critical ? 2 + 6 : 4 + 8);
@@ -166,7 +166,7 @@ bool Autopilot::choose(const World& world)
   return false;
 }
 
-bool Autopilot::tick(const World& world, int* walker, Skill* skill)
+bool Autopilot::tick(const World& world, int* dwarf, Skill* skill)
 {
   update_steps(world);
 
@@ -185,13 +185,13 @@ bool Autopilot::tick(const World& world, int* walker, Skill* skill)
     --fly_;
     return false;
   }
-  // Over the walker: click once it is in place.
-  const Walker& w = world.walker(target_);
+  // Over the dwarf: click once it is in place.
+  const Dwarf& w = world.dwarf(target_);
   const bool can = world.can_assign(target_, skill_);
   const bool ready = step_ < 0 || in_zone(level_->steps[step_], w);
   if (can && ready)
   {
-    *walker = target_;
+    *dwarf = target_;
     *skill = skill_;
     if (step_ >= 0)
       steps_[step_].assigned = target_;
@@ -212,13 +212,13 @@ bool verify(const Level& level, Terrain& terrain)
   pilot.start(level, level.seed, 0, true);
   for (int t = 0; t < kMaxTicks && !world.finished(); ++t)
   {
-    int walker;
+    int dwarf;
     Skill skill;
-    if (pilot.tick(world, &walker, &skill))
-      world.assign(walker, skill);
+    if (pilot.tick(world, &dwarf, &skill))
+      world.assign(dwarf, skill);
     world.tick();
   }
   return world.finished() && world.won();
 }
 
-}  // namespace walkers
+}  // namespace dwarves

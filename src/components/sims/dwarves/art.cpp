@@ -5,12 +5,12 @@
 
 #include "terrain.h"
 
-namespace walkers::art
+namespace dwarves::art
 {
 namespace
 {
 
-// Walker frames, facing right, 8 x 10. H hair, S skin, B clothes, D dark
+// Dwarf frames, facing right, 8 x 10. H hair, S skin, B clothes, D dark
 // clothes, G tool grey, R rope, r dark rope, K charred, F and Y flames,
 // A ash.
 const char* const kWalk[4][kSpriteH] = {
@@ -128,7 +128,7 @@ const char* const kDoor[20] = {
 const char* const kCursor[7] = {"X......", "XX.....", "XWX....", "XWWX...",
                                 "XWWWX..", "XWXX...", "XX.X..."};
 
-uint8_t walker_index(char ch, uint8_t hair)
+uint8_t dwarf_index(char ch, uint8_t hair)
 {
   switch (ch)
   {
@@ -307,7 +307,7 @@ void cycle_lava(gfx::Palette& p, int phase)
   }
 }
 
-gfx::Rect draw_walker(gfx::Canvas& c, const Walker& w, uint32_t tick)
+gfx::Rect draw_dwarf(gfx::Canvas& c, const Dwarf& w, uint32_t tick)
 {
   const char* const* frame = kWalk[(w.x & 0x7FFF) / 2 % 4];
   switch (w.state)
@@ -351,17 +351,17 @@ gfx::Rect draw_walker(gfx::Canvas& c, const Walker& w, uint32_t tick)
   const bool flip = w.dir < 0;
   if (w.rope && !w.doomed())  // the coil on its back, behind the body
     draw_art(c, kCoil, 4, 4, flip ? x0 + 4 : x0, y0 + 4, false,
-             [&](char ch) { return walker_index(ch, w.hair); });
+             [&](char ch) { return dwarf_index(ch, w.hair); });
   if (w.state == State::kExiting)  // sinks into the doorway
   {
     const int rows = kSpriteH - std::min(kSpriteH, static_cast<int>(w.timer));
     draw_art(c, frame, kSpriteW, rows, x0, y0 + kSpriteH - rows, flip,
-             [&](char ch) { return walker_index(ch, w.hair); });
+             [&](char ch) { return dwarf_index(ch, w.hair); });
   }
   else
   {
     draw_art(c, frame, kSpriteW, kSpriteH, x0, y0, flip,
-             [&](char ch) { return walker_index(ch, w.hair); });
+             [&](char ch) { return dwarf_index(ch, w.hair); });
   }
   gfx::Rect r{x0, y0, kSpriteW, kSpriteH};
   if (w.fuse > 0 && !w.doomed())
@@ -425,4 +425,4 @@ gfx::Rect draw_cursor(gfx::Canvas& c, int x, int y)
   return {x, y, 7, 7};
 }
 
-}  // namespace walkers::art
+}  // namespace dwarves::art

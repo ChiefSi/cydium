@@ -40,7 +40,8 @@ constexpr uint8_t kCornerDefault = kBottomRight;
 constexpr uint8_t kCornerDefault = kTopLeft;
 #endif
 
-// Indexed by Id.
+// Indexed by Id. The Dwarves keys keep their old "walk." prefix (the
+// simulation was called Walkers), so saved values survive the rename.
 constexpr Info kInfo[kCount] = {
     {"disp.invert", "Display", "Invert colours", Type::kBool, nullptr, 2, kInvertDefault},
     {"disp.orient", "Display", "Orientation", Type::kEnum, kOrientationOptions, 2,
@@ -49,9 +50,9 @@ constexpr Info kInfo[kCount] = {
     // Chosen on the menu's Simulation page; an index past the registered
     // simulations falls back to the first one.
     {"sim.active", nullptr, "Simulation", Type::kEnum, nullptr, 255, 0},
-    {"walk.level", "Walkers", "Difficulty", Type::kEnum, kDifficultyOptions, 3, kMedium},
-    {"walk.lava", "Walkers", "Lava", Type::kSlider, kAmountOptions, 4, kNormal},
-    {"walk.walls", "Walkers", "Walls", Type::kSlider, kAmountOptions, 4, kNormal},
+    {"walk.level", "Dwarves", "Difficulty", Type::kEnum, kDifficultyOptions, 3, kMedium},
+    {"walk.lava", "Dwarves", "Lava", Type::kSlider, kAmountOptions, 4, kNormal},
+    {"walk.walls", "Dwarves", "Walls", Type::kSlider, kAmountOptions, 4, kNormal},
 };
 
 uint8_t s_values[kCount] = {};

@@ -5,7 +5,7 @@
 #include "gfx/layer.h"
 #include "gfx/rect.h"
 
-namespace walkers
+namespace dwarves
 {
 
 // Palette layout. The background layer doubles as the collision map: the
@@ -38,7 +38,7 @@ enum class Material : uint8_t
   kDirt,     // dug, blasted and built
   kGranite,  // rock: never changes
   kLadder,   // a rope ladder: walked through, climbed down; never changes
-  kLava,     // burns walkers that touch it; never changes
+  kLava,     // burns dwarves that touch it; never changes
 };
 
 constexpr Material material_of(uint8_t index)
@@ -61,7 +61,7 @@ constexpr uint8_t lava_index(int x, int y)
 
 // The play area: the top `height` rows of the background layer. Outside it,
 // the left and right edges are granite walls and above and below is open air
-// (walkers that fall out of the bottom die).
+// (dwarves that fall out of the bottom die).
 class Terrain
 {
  public:
@@ -132,4 +132,4 @@ class Terrain
   gfx::Rect changed_;
 };
 
-}  // namespace walkers
+}  // namespace dwarves

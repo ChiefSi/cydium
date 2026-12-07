@@ -3,14 +3,14 @@
 #include <algorithm>
 #include <cstdlib>
 
-namespace walkers
+namespace dwarves
 {
 
 void World::start(Terrain& terrain, const LevelParams& params, uint32_t seed)
 {
   terrain_ = &terrain;
   params_ = params;
-  params_.total = std::min(params_.total, kMaxWalkers);
+  params_.total = std::min(params_.total, kMaxDwarves);
   params_.needed = std::min(params_.needed, params_.total);
   rng_.seed_with(seed);
   skills_ = params_.skills;
@@ -21,7 +21,7 @@ void World::start(Terrain& terrain, const LevelParams& params, uint32_t seed)
 
 void World::spawn()
 {
-  Walker& w = walkers_[count_++];
+  Dwarf& w = dwarves_[count_++];
   w = {};
   w.x = static_cast<int16_t>(params_.spawn_x);
   w.y = static_cast<int16_t>(params_.spawn_y);
@@ -38,8 +38,8 @@ void World::tick()
       (ticks_ - params_.first_spawn) % params_.spawn_interval == 0)
     spawn();
   for (int i = 0; i < count_; ++i)
-    if (walkers_[i].active())
-      update(walkers_[i]);
+    if (dwarves_[i].active())
+      update(dwarves_[i]);
   ++ticks_;
 }
 
@@ -57,7 +57,7 @@ int World::take_effects(Effect* out, int max)
   return n;
 }
 
-void World::finish(Walker& w, State end)
+void World::finish(Dwarf& w, State end)
 {
   w.state = end;
   w.timer = 0;
@@ -67,7 +67,7 @@ void World::finish(Walker& w, State end)
     ++lost_;
 }
 
-void World::update(Walker& w)
+void World::update(Dwarf& w)
 {
   if (w.timer < 255)
     ++w.timer;
@@ -77,7 +77,7 @@ void World::update(Walker& w)
     w.timer = 0;
     w.fuse = -1;
     w.rope = false;
-    effect(Effect::Kind::kBurn, w.x, w.y - kWalkerH / 2);
+    effect(Effect::Kind::kBurn, w.x, w.y - kDwarfH / 2);
     return;
   }
   if (w.fuse > 0 && !w.doomed() && --w.fuse == 0)
@@ -135,11 +135,11 @@ void World::update(Walker& w)
   }
 }
 
-void World::fall(Walker& w)
+void World::fall(Dwarf& w)
 {
   for (int i = 0; i < kFallSpeed; ++i)
   {
-    if (w.y >= terrain_->height() + kWalkerH)  // out of the bottom
+    if (w.y >= terrain_->height() + kDwarfH)  // out of the bottom
     {
       finish(w, State::kDead);
       effect(Effect::Kind::kLost, w.x, terrain_->height() - 1);
@@ -169,7 +169,7 @@ void World::fall(Walker& w)
   }
 }
 
-void World::walk(Walker& w)
+void World::walk(Dwarf& w)
 {
   if (params_.goal.contains(w.x, w.y))
   {
@@ -218,7 +218,7 @@ void World::walk(Walker& w)
   w.timer = 0;
 }
 
-void World::dig(Walker& w)
+void World::dig(Dwarf& w)
 {
   if (w.timer % kDigTicks != 0)
     return;
@@ -254,7 +254,7 @@ void World::dig(Walker& w)
   ++w.y;
 }
 
-void World::build(Walker& w)
+void World::build(Dwarf& w)
 {
   if (w.timer % kBuildTicks != 0)
     return;
@@ -269,7 +269,7 @@ void World::build(Walker& w)
   const int nx = w.x + 2 * w.dir;
   const int ny = w.y - 1;
   if (terrain_->solid(nx, ny) || terrain_->solid(w.x + w.dir, ny) ||
-      terrain_->solid(nx, ny - kWalkerH + 1))
+      terrain_->solid(nx, ny - kDwarfH + 1))
   {
     w.state = State::kWalking;  // up against something: stop and walk on
     w.timer = 0;
@@ -279,19 +279,19 @@ void World::build(Walker& w)
   w.y = static_cast<int16_t>(ny);
 }
 
-bool World::in_lava(const Walker& w) const
+bool World::in_lava(const Dwarf& w) const
 {
-  for (int dy : {1, 0, -kWalkerH / 2, -(kWalkerH - 1)})
+  for (int dy : {1, 0, -kDwarfH / 2, -(kDwarfH - 1)})
     if (terrain_->lava(w.x, w.y + dy))
       return true;
   return false;
 }
 
-void World::bash(Walker& w)
+void World::bash(Dwarf& w)
 {
   // What is ahead at body height: dirt to clear, up to any granite. Only
   // above step height: a bump in the floor, dirt or granite, is walked over.
-  const int top = w.y - kWalkerH + 1;
+  const int top = w.y - kDwarfH + 1;
   const int bottom = w.y - kStepUp;
   int dirt = 0;
   int rock = 0;  // distance to the nearest granite column, 0 if none
@@ -345,9 +345,9 @@ void World::bash(Walker& w)
   w.timer = 0;
 }
 
-void World::build_wall(Walker& w)
+void World::build_wall(Dwarf& w)
 {
-  if (w.bricks >= kWalkerH)
+  if (w.bricks >= kDwarfH)
   {
     w.dir = static_cast<int8_t>(-w.dir);  // as if it had walked into it
     w.state = State::kWalking;
@@ -368,7 +368,7 @@ void World::build_wall(Walker& w)
   ++w.bricks;
 }
 
-void World::unroll(Walker& w)
+void World::unroll(Dwarf& w)
 {
   for (int i = 0; i < kUnrollSpeed; ++i)
   {
@@ -384,7 +384,7 @@ void World::unroll(Walker& w)
   }
 }
 
-void World::climb(Walker& w)
+void World::climb(Dwarf& w)
 {
   for (int i = 0; i < kClimbSpeed; ++i)
   {
@@ -405,10 +405,10 @@ void World::climb(Walker& w)
   }
 }
 
-void World::explode(Walker& w)
+void World::explode(Dwarf& w)
 {
-  terrain_->blast(w.x, w.y - kWalkerH / 2, kBlastRadius);
-  effect(Effect::Kind::kExplosion, w.x, w.y - kWalkerH / 2);
+  terrain_->blast(w.x, w.y - kDwarfH / 2, kBlastRadius);
+  effect(Effect::Kind::kExplosion, w.x, w.y - kDwarfH / 2);
   w.fuse = -1;
   finish(w, State::kDead);
 }
@@ -417,7 +417,7 @@ bool World::can_assign(int i, Skill s) const
 {
   if (i < 0 || i >= count_)
     return false;
-  const Walker& w = walkers_[i];
+  const Dwarf& w = dwarves_[i];
   if (w.doomed() || skills_[static_cast<int>(s)] == 0)
     return false;
   switch (s)
@@ -439,7 +439,7 @@ bool World::assign(int i, Skill s)
   if (left != kUnlimited)
     --left;
   ++assigned_;
-  Walker& w = walkers_[i];
+  Dwarf& w = dwarves_[i];
   switch (s)
   {
     case Skill::kDigger:
@@ -471,4 +471,4 @@ bool World::assign(int i, Skill s)
   return true;
 }
 
-}  // namespace walkers
+}  // namespace dwarves

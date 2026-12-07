@@ -22,9 +22,9 @@ enum class Id : uint8_t
   kOrientation,   // enum: Orientation
   kIconPosition,  // enum: Corner
   kSimulation,    // index of the active simulation (not in a settings group)
-  kWalkersLevel,  // enum: Difficulty of the Walkers simulation
-  kWalkersLava,   // slider: Amount of lava in Walkers levels
-  kWalkersWalls,  // slider: Amount of walls in Walkers levels
+  kDwarvesLevel,  // enum: Difficulty of the Dwarves simulation
+  kDwarvesLava,   // slider: Amount of lava in Dwarves levels
+  kDwarvesWalls,  // slider: Amount of walls in Dwarves levels
   kCount,
 };
 
@@ -35,7 +35,7 @@ enum Orientation : uint8_t
   kLandscape = 1,
 };
 
-// Values of Id::kWalkersLevel.
+// Values of Id::kDwarvesLevel.
 enum Difficulty : uint8_t
 {
   kEasy = 0,
@@ -43,7 +43,7 @@ enum Difficulty : uint8_t
   kHard = 2,
 };
 
-// Values of Id::kWalkersLava and Id::kWalkersWalls.
+// Values of Id::kDwarvesLava and Id::kDwarvesWalls.
 enum Amount : uint8_t
 {
   kNone = 0,

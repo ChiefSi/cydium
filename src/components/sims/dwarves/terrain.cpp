@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace walkers
+namespace dwarves
 {
 
 namespace
@@ -152,4 +152,4 @@ gfx::Rect Terrain::take_changed()
   return r;
 }
 
-}  // namespace walkers
+}  // namespace dwarves

@@ -10,7 +10,7 @@
 #include "terrain.h"
 #include "world.h"
 
-namespace walkers
+namespace dwarves
 {
 
 // How many skills a level gives, compared with what its plan needs.
@@ -21,20 +21,20 @@ enum class Difficulty : uint8_t
   kHard,    // one spare of each
 };
 
-// Walkers: an original scene with Lemmings-style mechanics. Small walkers
+// Dwarves: an original scene with Lemmings-style mechanics. Small dwarves
 // drop from a hatch and must be guided to the goal with skills. An autopilot
 // plays by default; touching the screen takes over until 20 s without a
 // touch.
-class Walkers : public sim::Simulation
+class Dwarves : public sim::Simulation
 {
  public:
   const char* name() const override
   {
-    return "Walkers";
+    return "Dwarves";
   }
   const char* description() const override
   {
-    return "Guide the walkers home";
+    return "Guide the dwarves home";
   }
 
   bool begin(sim::Context& ctx) override;
@@ -84,7 +84,7 @@ class Walkers : public sim::Simulation
   };
 
   static constexpr int kMaxParticles = 64;
-  static constexpr int kMaxDrawn = World::kMaxWalkers + kMaxParticles + 8;
+  static constexpr int kMaxDrawn = World::kMaxDwarves + kMaxParticles + 8;
 
   void new_level(sim::Context& ctx, bool retry);
   void layout(sim::Context& ctx);
@@ -95,7 +95,7 @@ class Walkers : public sim::Simulation
   void effects();
   void end_level(sim::Context& ctx);
   int button_at(int x, int y) const;
-  int walker_at(int x, int y, Skill s) const;
+  int dwarf_at(int x, int y, Skill s) const;
   bool user_active() const;
 
   Terrain terrain_;
@@ -130,4 +130,4 @@ class Walkers : public sim::Simulation
   bool hatch_open_ = false;
 };
 
-}  // namespace walkers
+}  // namespace dwarves

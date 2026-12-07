@@ -9,6 +9,7 @@
 #include "bounce.h"
 #include "buildinfo.h"
 #include "display.h"
+#include "dwarves.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -23,7 +24,6 @@
 #include "sim.h"
 #include "starfield.h"
 #include "touch.h"
-#include "walkers.h"
 
 namespace
 {
@@ -88,7 +88,7 @@ sim::Manager s_sims(s_surface);
 // The registered simulations, in menu order.
 bounce::Bounce s_bounce;
 starfield::Starfield s_starfield;
-walkers::Walkers s_walkers;
+dwarves::Dwarves s_dwarves;
 
 void select_simulation(int index)
 {
@@ -129,14 +129,14 @@ void on_setting_changed(settings::Id id, uint8_t value, void*)
     case settings::Id::kSimulation:
       select_simulation(value);
       break;
-    case settings::Id::kWalkersLevel:
-      s_walkers.set_difficulty(static_cast<walkers::Difficulty>(value));
+    case settings::Id::kDwarvesLevel:
+      s_dwarves.set_difficulty(static_cast<dwarves::Difficulty>(value));
       break;
-    case settings::Id::kWalkersLava:
-      s_walkers.set_lava(static_cast<walkers::Amount>(value));
+    case settings::Id::kDwarvesLava:
+      s_dwarves.set_lava(static_cast<dwarves::Amount>(value));
       break;
-    case settings::Id::kWalkersWalls:
-      s_walkers.set_walls(static_cast<walkers::Amount>(value));
+    case settings::Id::kDwarvesWalls:
+      s_dwarves.set_walls(static_cast<dwarves::Amount>(value));
       break;
     default:
       break;
@@ -207,11 +207,11 @@ extern "C" void app_main()
   s_sims.seed(esp_random());
   s_sims.add(s_bounce);
   s_sims.add(s_starfield);
-  s_sims.add(s_walkers);
-  s_walkers.set_difficulty(
-      static_cast<walkers::Difficulty>(settings::get(settings::Id::kWalkersLevel)));
-  s_walkers.set_lava(static_cast<walkers::Amount>(settings::get(settings::Id::kWalkersLava)));
-  s_walkers.set_walls(static_cast<walkers::Amount>(settings::get(settings::Id::kWalkersWalls)));
+  s_sims.add(s_dwarves);
+  s_dwarves.set_difficulty(
+      static_cast<dwarves::Difficulty>(settings::get(settings::Id::kDwarvesLevel)));
+  s_dwarves.set_lava(static_cast<dwarves::Amount>(settings::get(settings::Id::kDwarvesLava)));
+  s_dwarves.set_walls(static_cast<dwarves::Amount>(settings::get(settings::Id::kDwarvesWalls)));
   s_menu.begin(s_renderer, s_sims);  // first: simulations keep clear of the icon
   select_simulation(settings::get(settings::Id::kSimulation));
   settings::set_listener(on_setting_changed, nullptr);

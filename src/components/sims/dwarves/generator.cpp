@@ -9,19 +9,19 @@
 #include "level.h"
 #include "sim/rng.h"
 
-namespace walkers
+namespace dwarves
 {
 namespace
 {
 
 constexpr int kFirstFloor = 40;   // surface row of the top floor
-constexpr int kHatchBottom = 22;  // walkers appear here and drop to the floor
-constexpr int kSafeMin = 42;      // floor-to-floor spacing walkers survive
+constexpr int kHatchBottom = 22;  // dwarves appear here and drop to the floor
+constexpr int kSafeMin = 42;      // floor-to-floor spacing dwarves survive
 constexpr int kSafeMax = 50;
 constexpr int kDeepMin = 64;  // spacing that needs a ladder
 constexpr int kDeepMax = 76;
 constexpr int kMaxFloors = 5;
-constexpr int kLipHeight = 8;  // wall at the edge of an abyss; turns walkers
+constexpr int kLipHeight = 8;  // wall at the edge of an abyss; turns dwarves
 constexpr int kLipWidth = 4;
 constexpr int kBottomMargin = 16;  // last floor surface at least this far up
 
@@ -52,12 +52,12 @@ enum class Link : uint8_t
 
 struct Floor
 {
-  int y;       // surface row; walkers' feet are on y - 1
+  int y;       // surface row; dwarves' feet are on y - 1
   int t;       // thickness
   int lo, hi;  // solid columns [lo, hi)
   bool lip_lo, lip_hi;
   Link link;
-  int entry;  // where walkers land
+  int entry;  // where dwarves land
 };
 
 uint32_t hash(int x, int y)
@@ -158,7 +158,7 @@ struct Builder
   }
 
   // A stalagmite on the floor with surface row fy: a jagged spike, tallest
-  // near the middle. Its sides are at least kMinSide high, so walkers can't
+  // near the middle. Its sides are at least kMinSide high, so dwarves can't
   // step onto it; over the top it is gentle enough to walk across.
   static constexpr int kMinSide = 7;
   void stalagmite(int x0, int width, int peak, int fy)
@@ -277,11 +277,11 @@ struct Builder
   }
 
   // Stalactites under the floor with surface row fy, only where they leave
-  // headroom below for a walker on top of a builder's staircase, and away
-  // from the slab's ends, lava and where walkers dig through.
+  // headroom below for a dwarf on top of a builder's staircase, and away
+  // from the slab's ends, lava and where dwarves dig through.
   void stalactites(int fy)
   {
-    constexpr int kHeadroom = 26;  // a walker (10) on 12 bricks, and a margin
+    constexpr int kHeadroom = 26;  // a dwarf (10) on 12 bricks, and a margin
     for (int x = rng.range(4, 16); x < w - 4; x += rng.range(8, 26))
     {
       int u = fy;  // first air row under the slab
@@ -318,8 +318,8 @@ struct Builder
   // An obstacle on floor f between x = entry and x = target, with the step
   // that gets past it: a wall to build over, a wall up to the floor above to
   // bash through, or (if `lava_ok`) a lava pit to bridge. Lava only where
-  // walkers past it never come back: they would meet the bridge's high end
-  // and walk into the pit. At least `lead` px from entry, for walkers to come
+  // dwarves past it never come back: they would meet the bridge's high end
+  // and walk into the pit. At least `lead` px from entry, for dwarves to come
   // up to it. Returns the step index, or -1 if there is no room.
   int wall(const Floor& f, int target, int after, bool lava_ok, int lead = 44)
   {
@@ -401,7 +401,7 @@ struct Builder
   }
 
   // Up to two obstacles in a row on floor f between entry and target, each
-  // after the one before. Lava (if `lava_ok`) only as the last: walkers
+  // after the one before. Lava (if `lava_ok`) only as the last: dwarves
   // turned back by a later one would walk into the pit. Returns the last
   // step, -1 if none, or -2 if the plan is full.
   int obstacles(const Floor& f, int target, bool lava_ok)
@@ -412,7 +412,7 @@ struct Builder
     const int dir = target > f.entry ? 1 : -1;
     const int dist = std::abs(target - f.entry);
     // Two if there is room: the first in the near part of the floor, the
-    // next a shorter walk on (walkers arrive at it already walking).
+    // next a shorter walk on (dwarves arrive at it already walking).
     const int count = dist >= 150 && rng.chance(kSecondChance[most]) ? 2 : 1;
     Floor g = f;
     int last = -1;
@@ -425,7 +425,7 @@ struct Builder
       if (st < 0)
         break;
       last = st;
-      const gfx::Rect& past = level.steps[st].success;  // walkers through it
+      const gfx::Rect& past = level.steps[st].success;  // dwarves through it
       g.entry = dir > 0 ? past.x + 8 : past.right() - 8;
     }
     return last;
@@ -478,7 +478,7 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
   // The hatch, near one side, facing the middle.
   const int side = rng.chance(50) ? -1 : 1;
   level.hatch_x = side < 0 ? rng.range(24, w / 3) : rng.range(w - w / 3, w - 24);
-  level.hatch_y = kHatchBottom - kWalkerH;
+  level.hatch_y = kHatchBottom - kDwarfH;
   if (avoid.intersects({level.hatch_x - 14, 0, 28, kHatchBottom + 2}))
     return false;
 
@@ -593,7 +593,7 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
 
     if (f.link == Link::kDig)
     {
-      // Closed floor; a dig zone away from where walkers land, maybe behind
+      // Closed floor; a dig zone away from where dwarves land, maybe behind
       // a wall, maybe the only dirt in a granite floor.
       const int lo = f.lo + 18;
       const int hi = f.hi - 18;
@@ -624,7 +624,7 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
     }
     else
     {
-      // An open end on the side away from where walkers land, not over an
+      // An open end on the side away from where dwarves land, not over an
       // abyss already used.
       int dir = f.hi - entry >= entry - f.lo ? 1 : -1;
       if ((dir > 0 && f.lip_hi) || (dir < 0 && f.lip_lo))
@@ -663,7 +663,7 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
             level.lava[level.lava_count++] = {end - 1, top, 3, f.y - top};
           b.lava(end - 3, end + 4, f.y, f.y + 4);  // the pool
         }
-        // A wall short of the edge or the lava turns walkers back; then dig
+        // A wall short of the edge or the lava turns dwarves back; then dig
         // on the safe side of it.
         const int bx = end - dir * rng.range(12, 16);
         PlanStep s{};
@@ -685,7 +685,7 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
         const int dhi = dir > 0 ? bx - 18 : f.hi - 18;
         if (dhi < dlo)
           return false;
-        // Away from where walkers land, as for a dig floor: walkers arriving
+        // Away from where dwarves land, as for a dig floor: dwarves arriving
         // over the hole would fall through it, two floors at once.
         int c = rng.range(dlo, dhi);
         for (int tries = 0; std::abs(c - entry) < 30 && tries < 8; ++tries)
@@ -713,7 +713,7 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
           return false;
         if (f.link == Link::kLadder)
         {
-          // The walker in front carries the coil to the edge (the only deep
+          // The dwarf in front carries the coil to the edge (the only deep
           // drop on this floor), once past any wall, and the ladder it lets
           // down at `end` takes everyone to the next floor.
           PlanStep s{};
@@ -726,7 +726,7 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
           s.x1 = static_cast<int16_t>(dir > 0 ? end - 4 : f.hi - 1);
           if (wall_step >= 0)
           {
-            // Only to walkers past the obstacle: a carrier crossing it would
+            // Only to dwarves past the obstacle: a carrier crossing it would
             // let the ladder down off the far side of a wall or a bridge.
             const gfx::Rect& past = level.steps[wall_step].success;
             if (dir > 0)
@@ -757,14 +757,14 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
   for (int i = 0; i < floors; ++i)
     b.stalactites(surfaces[i]);
 
-  // Walker numbers: the plan loses nobody; leave some slack.
+  // Dwarf numbers: the plan loses nobody; leave some slack.
   LevelParams& p = level.params;
   p.total = rng.range(10, 20);
   p.needed = std::max(1, p.total - rng.range(1, 3));
   p.spawn_interval = rng.range(40, 60);
   p.first_spawn = 30;
   p.spawn_x = level.hatch_x;
-  p.spawn_y = level.hatch_y + kWalkerH;
+  p.spawn_y = level.hatch_y + kDwarfH;
   p.spawn_dir = static_cast<int8_t>(-side);
   p.goal = {level.goal_x - 2, level.goal_y - 2, 5, 3};
   p.skills.fill(0);
@@ -773,4 +773,4 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
   return level.challenges >= (h > 240 ? 3 : 2);
 }
 
-}  // namespace walkers
+}  // namespace dwarves

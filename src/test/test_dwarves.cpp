@@ -10,12 +10,12 @@
 namespace
 {
 
-using walkers::LevelParams;
-using walkers::Material;
-using walkers::Skill;
-using walkers::State;
-using walkers::Terrain;
-using walkers::World;
+using dwarves::LevelParams;
+using dwarves::Material;
+using dwarves::Skill;
+using dwarves::State;
+using dwarves::Terrain;
+using dwarves::World;
 
 constexpr int kW = 240;
 constexpr int kH = 274;  // play area in portrait
@@ -40,13 +40,13 @@ struct Fixture
     for (int yy = y; yy < y + h; ++yy)
       for (int xx = x; xx < x + w; ++xx)
         if (xx >= 0 && xx < kW && yy >= 0 && yy < kH)
-          terrain.pixel(xx, yy) = m == Material::kDirt      ? walkers::pal::kDirtFirst
-                                  : m == Material::kGranite ? walkers::pal::kGraniteFirst
-                                  : m == Material::kLava    ? walkers::lava_index(xx, yy)
+          terrain.pixel(xx, yy) = m == Material::kDirt      ? dwarves::pal::kDirtFirst
+                                  : m == Material::kGranite ? dwarves::pal::kGraniteFirst
+                                  : m == Material::kLava    ? dwarves::lava_index(xx, yy)
                                                             : terrain.backdrop(xx, yy);
   }
 
-  // One walker standing at (x, y) facing dir, unlimited skills.
+  // One dwarf standing at (x, y) facing dir, unlimited skills.
   void start(int x, int y, int dir, int total = 1, int interval = 20)
   {
     LevelParams p;
@@ -58,7 +58,7 @@ struct Fixture
     p.spawn_y = y;
     p.spawn_dir = static_cast<int8_t>(dir);
     p.goal = {-100, -100, 1, 1};
-    p.skills.fill(walkers::kUnlimited);
+    p.skills.fill(dwarves::kUnlimited);
     world.start(terrain, p, 1);
   }
 
@@ -68,9 +68,9 @@ struct Fixture
       world.tick();
   }
 
-  const walkers::Walker& w(int i = 0)
+  const dwarves::Dwarf& w(int i = 0)
   {
-    return world.walker(i);
+    return world.dwarf(i);
   }
 };
 
@@ -173,7 +173,7 @@ void test_ladder_at_the_first_ledge()
   TEST_ASSERT_EQUAL(State::kDead, f.w().state);
 }
 
-void test_falling_walker_grabs_a_ladder()
+void test_falling_dwarf_grabs_a_ladder()
 {
   Fixture f;
   f.fill(0, kLower, kW, 12, Material::kDirt);
@@ -274,7 +274,7 @@ void test_builder_bridges_a_gap()
   TEST_ASSERT_EQUAL(kFloor - 1, f.w().y);
 }
 
-void test_wall_builder_turns_walkers()
+void test_wall_builder_turns_dwarves()
 {
   Fixture f;
   f.fill(0, kFloor, kW, 12, Material::kDirt);
@@ -284,12 +284,12 @@ void test_wall_builder_turns_walkers()
   const int wx = f.w().x + 2;  // the wall's first column
   f.run(15);
   TEST_ASSERT_TRUE(f.terrain.solid(wx, kFloor - 1));
-  TEST_ASSERT_TRUE(f.terrain.solid(wx + 2, kFloor - walkers::kWalkerH));
-  TEST_ASSERT_FALSE(f.terrain.solid(wx, kFloor - walkers::kWalkerH - 1));
+  TEST_ASSERT_TRUE(f.terrain.solid(wx + 2, kFloor - dwarves::kDwarfH));
+  TEST_ASSERT_FALSE(f.terrain.solid(wx, kFloor - dwarves::kDwarfH - 1));
   TEST_ASSERT_EQUAL(State::kWalking, f.w().state);  // turned back, and alive
   TEST_ASSERT_EQUAL(-1, f.w().dir);
   f.run(150);
-  TEST_ASSERT_TRUE(f.w(1).x < wx);  // the next walker turns at the wall too
+  TEST_ASSERT_TRUE(f.w(1).x < wx);  // the next dwarf turns at the wall too
   TEST_ASSERT_EQUAL(0, f.world.lost());
 }
 
@@ -319,9 +319,9 @@ void test_basher_tunnels_through_a_wall()
   TEST_ASSERT_EQUAL(State::kWalking, f.w().state);
   TEST_ASSERT_TRUE(f.w().x > 150);
   TEST_ASSERT_EQUAL(kFloor - 1, f.w().y);
-  TEST_ASSERT_FALSE(f.terrain.solid(140, kFloor - 5));                     // the tunnel
-  TEST_ASSERT_TRUE(f.terrain.solid(140, kFloor - walkers::kWalkerH - 2));  // above it
-  TEST_ASSERT_TRUE(f.terrain.solid(140, kFloor));                          // the floor
+  TEST_ASSERT_FALSE(f.terrain.solid(140, kFloor - 5));                    // the tunnel
+  TEST_ASSERT_TRUE(f.terrain.solid(140, kFloor - dwarves::kDwarfH - 2));  // above it
+  TEST_ASSERT_TRUE(f.terrain.solid(140, kFloor));                         // the floor
 }
 
 void test_basher_walks_over_bumps_to_its_wall()
@@ -367,7 +367,7 @@ void test_lava_burns_and_builders_bridge_it()
   f.run(40);
   TEST_ASSERT_EQUAL(State::kBurning, f.w().state);
   TEST_ASSERT_FALSE(f.world.can_assign(0, Skill::kDigger));
-  f.run(walkers::kBurnTicks + 1);
+  f.run(dwarves::kBurnTicks + 1);
   TEST_ASSERT_EQUAL(State::kDead, f.w().state);
   TEST_ASSERT_EQUAL(1, f.world.lost());
 
@@ -400,7 +400,7 @@ void test_exploder_blasts_dirt()
   f.start(100, kFloor - 1, 1);
   f.world.tick();
   TEST_ASSERT_TRUE(f.world.assign(0, Skill::kExploder));
-  f.run(walkers::kFuseTicks + 1);
+  f.run(dwarves::kFuseTicks + 1);
   TEST_ASSERT_EQUAL(State::kDead, f.w().state);
   TEST_ASSERT_EQUAL(Material::kAir, f.terrain.at(f.w().x, kFloor + 2));
 }
@@ -412,7 +412,7 @@ void test_exploder_spares_granite()
   f.start(100, kFloor - 1, 1);
   f.world.tick();
   TEST_ASSERT_TRUE(f.world.assign(0, Skill::kExploder));
-  f.run(walkers::kFuseTicks + 1);
+  f.run(dwarves::kFuseTicks + 1);
   TEST_ASSERT_EQUAL(Material::kGranite, f.terrain.at(f.w().x, kFloor));
 }
 
@@ -453,7 +453,7 @@ void test_goal_saves()
 // the checking autopilot. Most seeds must give a level, and nearly every
 // level must be winnable (the game only shows ones that are).
 // Returns the number of levels made that hold lava.
-int generated_levels(int w, int h, const walkers::Options& options = {})
+int generated_levels(int w, int h, const dwarves::Options& options = {})
 {
   gfx::IndexedLayer layer;
   TEST_ASSERT_TRUE(layer.begin(w, 320 * 240 / w));
@@ -463,18 +463,18 @@ int generated_levels(int w, int h, const walkers::Options& options = {})
   constexpr int kSeeds = 300;
   for (uint32_t seed = 1; seed <= kSeeds; ++seed)
   {
-    walkers::Level level;
-    if (!walkers::generate(seed, terrain, {0, 0, 0, 0}, &level, options))
+    dwarves::Level level;
+    if (!dwarves::generate(seed, terrain, {0, 0, 0, 0}, &level, options))
       continue;
     ++made;
     lava += level.lava_count > 0;
-    if (options.lava == walkers::Amount::kNone)
+    if (options.lava == dwarves::Amount::kNone)
       TEST_ASSERT_EQUAL(0, level.lava_count);
-    for (int i = 0; i < level.step_count && options.walls == walkers::Amount::kNone; ++i)
+    for (int i = 0; i < level.step_count && options.walls == dwarves::Amount::kNone; ++i)
       TEST_ASSERT_TRUE(level.steps[i].skill != Skill::kBasher);
     TEST_ASSERT_TRUE(level.params.needed <= level.params.total);
     TEST_ASSERT_TRUE(level.params.needed >= 1);
-    if (walkers::verify(level, terrain))
+    if (dwarves::verify(level, terrain))
       ++won;
     else
       std::printf("  %dx%d seed %u: not won\n", w, h, static_cast<unsigned>(seed));
@@ -487,7 +487,7 @@ int generated_levels(int w, int h, const walkers::Options& options = {})
 
 void test_generated_levels_by_amount()
 {
-  using walkers::Amount;
+  using dwarves::Amount;
   generated_levels(240, 274, {Amount::kNone, Amount::kNone});
   const int normal = generated_levels(240, 274);
   const int many = generated_levels(240, 274, {Amount::kMany, Amount::kMany});
@@ -506,21 +506,21 @@ void test_generated_levels_landscape()
 
 }  // namespace
 
-void run_walkers_tests()
+void run_dwarves_tests()
 {
   RUN_TEST(test_walks_and_turns_at_walls);
   RUN_TEST(test_steps_up_small_ledges);
   RUN_TEST(test_falls_and_splat);
   RUN_TEST(test_ladder_takes_everyone_down);
   RUN_TEST(test_ladder_at_the_first_ledge);
-  RUN_TEST(test_falling_walker_grabs_a_ladder);
+  RUN_TEST(test_falling_dwarf_grabs_a_ladder);
   RUN_TEST(test_ladder_without_a_floor);
   RUN_TEST(test_falling_out_of_the_bottom_kills);
   RUN_TEST(test_digger);
   RUN_TEST(test_digger_leaves_no_floating_bumps);
   RUN_TEST(test_builder_climbs_a_wall);
   RUN_TEST(test_builder_bridges_a_gap);
-  RUN_TEST(test_wall_builder_turns_walkers);
+  RUN_TEST(test_wall_builder_turns_dwarves);
   RUN_TEST(test_basher_tunnels_through_a_wall);
   RUN_TEST(test_wall_reaches_the_ground);
   RUN_TEST(test_basher_walks_over_bumps_to_its_wall);

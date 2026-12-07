@@ -7,16 +7,16 @@
 #include "sim/rng.h"
 #include "terrain.h"
 
-namespace walkers
+namespace dwarves
 {
 
 // Logic runs at a fixed rate, independent of the frame rate.
 constexpr int kTickMs = 50;
 constexpr int kTicksPerSecond = 1000 / kTickMs;
 
-// Walker geometry and physics, in pixels and ticks. A walker's (x, y) is the
+// Dwarf geometry and physics, in pixels and ticks. A dwarf's (x, y) is the
 // pixel its feet are in; it stands on (x, y + 1).
-constexpr int kWalkerH = 10;
+constexpr int kDwarfH = 10;
 constexpr int kStepUp = 4;       // highest step walked up; anything taller turns them
 constexpr int kStepDown = 3;     // deeper drops are falls
 constexpr int kFallSpeed = 3;    // pixels per tick
@@ -25,7 +25,7 @@ constexpr int kUnrollSpeed = 4;  // ladder rows unrolled per tick
 constexpr int kClimbSpeed = 2;   // pixels per tick down a ladder
 constexpr int kBashReach = 4;    // a basher clears this far ahead of itself
 constexpr int kBashTicks = 2;    // per pixel of tunnel
-constexpr int kWallWidth = 3;    // a wall builder's wall, kWalkerH high
+constexpr int kWallWidth = 3;    // a wall builder's wall, kDwarfH high
 constexpr int kBurnTicks = 30;
 constexpr int kDigHalfWidth = 4;
 constexpr int kDigTicks = 2;  // per row
@@ -70,7 +70,7 @@ enum class State : uint8_t
   kSaved,
 };
 
-struct Walker
+struct Dwarf
 {
   int16_t x;
   int16_t y;
@@ -113,29 +113,29 @@ struct Effect
 
 struct LevelParams
 {
-  int total = 10;  // walkers that will come out
-  int needed = 5;  // walkers that must reach the goal
+  int total = 10;  // dwarves that will come out
+  int needed = 5;  // dwarves that must reach the goal
   int spawn_interval = 3 * kTicksPerSecond;
-  int first_spawn = kTicksPerSecond;  // delay before the first walker
-  int spawn_x = 0;                    // where walkers appear (feet)
+  int first_spawn = kTicksPerSecond;  // delay before the first dwarf
+  int spawn_x = 0;                    // where dwarves appear (feet)
   int spawn_y = 0;
   int8_t spawn_dir = 1;
-  gfx::Rect goal;                         // walkers whose feet enter it are saved
+  gfx::Rect goal;                         // dwarves whose feet enter it are saved
   std::array<int, kSkillCount> skills{};  // count per skill, or kUnlimited
 };
 
-// The walkers and their rules. Deterministic for a given seed, so a level can
+// The dwarves and their rules. Deterministic for a given seed, so a level can
 // be played out headless to check it can be won.
 class World
 {
  public:
-  static constexpr int kMaxWalkers = 40;
+  static constexpr int kMaxDwarves = 40;
   static constexpr int kMaxEffects = 16;
 
   void start(Terrain& terrain, const LevelParams& params, uint32_t seed);
   void tick();
 
-  // Gives a skill to walker i if the rules allow it and one is left.
+  // Gives a skill to dwarf i if the rules allow it and one is left.
   bool assign(int i, Skill s);
   bool can_assign(int i, Skill s) const;
   int skills_left(Skill s) const
@@ -147,9 +147,9 @@ class World
   {
     return count_;
   }
-  const Walker& walker(int i) const
+  const Dwarf& dwarf(int i) const
   {
-    return walkers_[i];
+    return dwarves_[i];
   }
   const LevelParams& params() const
   {
@@ -184,7 +184,7 @@ class World
   {
     return ticks_ >= static_cast<uint32_t>(params_.first_spawn);
   }
-  // Every walker is out and has been saved or lost.
+  // Every dwarf is out and has been saved or lost.
   bool finished() const
   {
     return count_ == params_.total && active() == 0;
@@ -213,24 +213,24 @@ class World
 
  private:
   void spawn();
-  void update(Walker& w);
-  void fall(Walker& w);
-  void walk(Walker& w);
-  void dig(Walker& w);
-  void build(Walker& w);
-  void explode(Walker& w);
-  void bash(Walker& w);
-  void build_wall(Walker& w);
-  bool in_lava(const Walker& w) const;
-  void unroll(Walker& w);
-  void climb(Walker& w);
-  void finish(Walker& w, State end);
+  void update(Dwarf& w);
+  void fall(Dwarf& w);
+  void walk(Dwarf& w);
+  void dig(Dwarf& w);
+  void build(Dwarf& w);
+  void explode(Dwarf& w);
+  void bash(Dwarf& w);
+  void build_wall(Dwarf& w);
+  bool in_lava(const Dwarf& w) const;
+  void unroll(Dwarf& w);
+  void climb(Dwarf& w);
+  void finish(Dwarf& w, State end);
   void effect(Effect::Kind kind, int x, int y);
 
   Terrain* terrain_ = nullptr;
   LevelParams params_;
   sim::Rng rng_;
-  std::array<Walker, kMaxWalkers> walkers_{};
+  std::array<Dwarf, kMaxDwarves> dwarves_{};
   std::array<int, kSkillCount> skills_{};
   std::array<Effect, kMaxEffects> effects_{};
   int effect_count_ = 0;
@@ -241,4 +241,4 @@ class World
   uint32_t ticks_ = 0;
 };
 
-}  // namespace walkers
+}  // namespace dwarves
