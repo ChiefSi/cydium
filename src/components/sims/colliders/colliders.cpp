@@ -13,20 +13,18 @@ namespace
 // Palette layout.
 constexpr uint8_t kBackground = 1;  // one dark colour (a gradient banded on the panel)
 constexpr uint8_t kGrid = 2;
-constexpr uint8_t kShine = 3;     // highlight on every ball
-constexpr uint8_t kHeldRing = 4;  // around the ball being held
-constexpr uint8_t kButtonFill = 5;
-constexpr uint8_t kButtonEdge = 6;
-constexpr uint8_t kButtonSign = 7;
+constexpr uint8_t kShine = 3;       // highlight on every ball
+constexpr uint8_t kHeldRing = 4;    // around the ball being held
 constexpr uint8_t kBallFirst = 48;  // 48..111: a colour per whole ball, shared by its pieces
 constexpr int kBallColours = 64;
 
 constexpr int kGridStep = 40;
-constexpr int kButtonSize = 28;
-constexpr int kButtonMargin = 6;
-constexpr int kButtonSlack = 6;        // a press this far outside the button still counts
 constexpr uint32_t kRespawnMs = 2000;  // an empty field gets a new ball after this
 constexpr int kPopMs = 300;
+
+constexpr sim::Event kEvents[] = {
+    {"New ball", 10, 1},
+};
 
 // A bright colour of random hue.
 void random_colour(gfx::Palette& p, uint8_t index, sim::Rng& rng)
@@ -79,9 +77,6 @@ bool Colliders::begin(sim::Context& ctx)
   p.set(kGrid, 40, 70, 110);
   p.set(kShine, 255, 255, 255);
   p.set(kHeldRing, 255, 255, 255);
-  p.set(kButtonFill, 24, 40, 72);
-  p.set(kButtonEdge, 110, 140, 190);
-  p.set(kButtonSign, 235, 240, 255);
 
   s.bg().clear(kBackground);
   gfx::Canvas bg(s.bg());
@@ -89,13 +84,6 @@ bool Colliders::begin(sim::Context& ctx)
     bg.vline(x, 0, s.height(), kGrid);
   for (int y = 0; y < s.height(); y += kGridStep)
     bg.hline(0, y, s.width(), kGrid);
-
-  // The button: bottom right, or bottom left if the menu icon is there.
-  button_ = {s.width() - kButtonMargin - kButtonSize, s.height() - kButtonMargin - kButtonSize,
-             kButtonSize, kButtonSize};
-  if (!s.reserved().intersect(button_).empty())
-    button_.x = kButtonMargin;
-  draw_button(ctx);
 
   field_.begin(s.width(), s.height());
   effects_ = {};
@@ -234,32 +222,24 @@ void Colliders::redraw(sim::Context& ctx)
   }
 }
 
-void Colliders::draw_button(sim::Context& ctx)
+const sim::Event* Colliders::events() const
 {
-  // On the background: drawn once, and balls pass over it.
-  gfx::Canvas bg(ctx.surface.bg());
-  const gfx::Rect& b = button_;
-  bg.fill_rect(b, kButtonFill);
-  bg.rect(b, kButtonEdge);
-  const int cx = b.x + b.w / 2;
-  const int cy = b.y + b.h / 2;
-  constexpr int kArm = 8;
-  bg.fill_rect({cx - kArm, cy - 1, 2 * kArm + 1, 3}, kButtonSign);
-  bg.fill_rect({cx - 1, cy - kArm, 3, 2 * kArm + 1}, kButtonSign);
-  ctx.surface.invalidate(b);
+  return kEvents;
+}
+
+void Colliders::start_event(sim::Context& ctx, int index)
+{
+  if (index == 0)
+    new_ball(ctx);
 }
 
 void Colliders::touch(sim::Context& ctx, sim::Touch phase, int x, int y)
 {
-  const gfx::Rect hit{button_.x - kButtonSlack, button_.y - kButtonSlack,
-                      button_.w + 2 * kButtonSlack, button_.h + 2 * kButtonSlack};
+  (void)ctx;
   switch (phase)
   {
     case sim::Touch::kDown:
-      if (hit.contains(x, y))
-        new_ball(ctx);  // the button: no grab
-      else
-        field_.grab(x, y);
+      field_.grab(x, y);
       break;
     case sim::Touch::kMove:
       field_.drag(x, y);

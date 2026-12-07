@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 
+#include "sim/events.h"
 #include "sim/rng.h"
 #include "sim/simulation.h"
 #include "sim/surface.h"
@@ -56,6 +57,36 @@ class Manager
   void tap(int x, int y);  // a whole touch: down and up at (x, y)
   void touch(Touch phase, int x, int y);
 
+  // The active simulation's events: how many, their names, triggering one by
+  // hand, and how often they start at random.
+  int event_count() const
+  {
+    return active_ >= 0 ? sims_[active_]->event_count() : 0;
+  }
+  const char* event_name(int index) const
+  {
+    return sims_[active_]->events()[index].name;
+  }
+  void trigger(int index)
+  {
+    events_.trigger(index);
+  }
+  void trigger_random()
+  {
+    events_.trigger_random();
+  }
+  void set_event_frequency(Frequency f)
+  {
+    events_.set_frequency(f, rng_);
+  }
+  // The name of the event that started in the last step(), once; else null.
+  const char* take_started_event()
+  {
+    const char* name = started_;
+    started_ = nullptr;
+    return name;
+  }
+
   // The active simulation's menu actions (none if nothing runs).
   int action_count() const
   {
@@ -71,8 +102,15 @@ class Manager
   bool begin_active();
   void clear_surface();
 
+  Context context()
+  {
+    return Context{surface_, rng_, &events_};
+  }
+
   Surface& surface_;
   Rng rng_;
+  EventScheduler events_;
+  const char* started_ = nullptr;
   std::array<Simulation*, kMaxSimulations> sims_{};
   int count_ = 0;
   int active_ = -1;

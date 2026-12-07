@@ -22,7 +22,9 @@ void Manager::clear_surface()
 bool Manager::begin_active()
 {
   clear_surface();
-  Context ctx{surface_, rng_};
+  Context ctx = context();
+  started_ = nullptr;
+  events_.reset(sims_[active_]->event_count(), rng_);
   if (sims_[active_]->begin(ctx))
     return true;
   sims_[active_]->end();
@@ -52,15 +54,22 @@ void Manager::step(uint32_t dt_ms)
 {
   if (active_ < 0)
     return;
-  Context ctx{surface_, rng_};
-  sims_[active_]->step(ctx, dt_ms);
+  Context ctx = context();
+  Simulation& sim = *sims_[active_];
+  sim.step(ctx, dt_ms);
+  const int e = events_.tick(dt_ms, sim.events(), sim.event_count(), sim.event_running(), rng_);
+  if (e >= 0)
+  {
+    sim.start_event(ctx, e);
+    started_ = sim.events()[e].name;
+  }
 }
 
 void Manager::action(int index)
 {
   if (active_ < 0 || index < 0 || index >= sims_[active_]->action_count())
     return;
-  Context ctx{surface_, rng_};
+  Context ctx = context();
   sims_[active_]->action(ctx, index);
 }
 
@@ -74,7 +83,7 @@ void Manager::touch(Touch phase, int x, int y)
 {
   if (active_ < 0)
     return;
-  Context ctx{surface_, rng_};
+  Context ctx = context();
   sims_[active_]->touch(ctx, phase, x, y);
 }
 

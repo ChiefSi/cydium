@@ -2,6 +2,8 @@
 #include <vector>
 
 #include "gfx.h"
+#include "gfx/sprite.h"
+#include "sprites/sprite_test.h"  // converted from data/sprite_test.png at build time
 #include "unity.h"
 
 namespace
@@ -163,10 +165,46 @@ void test_chunk_canvas_stays_in_chunk()
   TEST_ASSERT_EQUAL_HEX16(gfx::dim_be(px[0]), buf[kW + kW + 3]);
 }
 
+void test_sprite_pipeline()
+{
+  // data/sprite_test.png: two 4x3 frames; red (first seen), green, blue.
+  const gfx::Sprite& s = sprites::kSpriteTest;
+  TEST_ASSERT_EQUAL(4, s.w);
+  TEST_ASSERT_EQUAL(3, s.h);
+  TEST_ASSERT_EQUAL(2, s.frames);
+  TEST_ASSERT_EQUAL(3, s.colours);
+
+  gfx::Palette p;
+  s.load_colours(p, 100);
+  TEST_ASSERT_EQUAL_HEX16(gfx::rgb565_be(220, 40, 40), p[100]);
+  TEST_ASSERT_EQUAL_HEX16(gfx::rgb565_be(40, 200, 60), p[101]);
+  TEST_ASSERT_EQUAL_HEX16(gfx::rgb565_be(40, 80, 230), p[102]);
+
+  gfx::IndexedLayer layer;
+  TEST_ASSERT_TRUE(layer.begin(240, 320));  // layers are always the panel size
+  layer.clear(7);
+  gfx::Canvas c(layer);
+  s.draw(c, 0, 2, 1, 100);
+  // Frame 0: .RR. / RGGR / .RR. with transparency keeping the 7 behind.
+  TEST_ASSERT_EQUAL(7, layer.row(1)[2]);
+  TEST_ASSERT_EQUAL(100, layer.row(1)[3]);
+  TEST_ASSERT_EQUAL(101, layer.row(2)[3]);
+  TEST_ASSERT_EQUAL(100, layer.row(2)[5]);
+
+  // Frame 1 is B... / .RR. / ...B; mirrored, the blues swap sides.
+  s.draw(c, 1, 8, 4, 100, true);
+  TEST_ASSERT_EQUAL(7, layer.row(4)[8]);
+  TEST_ASSERT_EQUAL(102, layer.row(4)[11]);
+  TEST_ASSERT_EQUAL(100, layer.row(5)[9]);
+  TEST_ASSERT_EQUAL(102, layer.row(6)[8]);
+  TEST_ASSERT_EQUAL(7, layer.row(6)[11]);
+}
+
 }  // namespace
 
 void run_gfx_tests()
 {
+  RUN_TEST(test_sprite_pipeline);
   RUN_TEST(test_rect_intersect);
   RUN_TEST(test_colour_conversion);
   RUN_TEST(test_blend);

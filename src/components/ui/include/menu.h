@@ -40,8 +40,17 @@ class Menu : public display::Overlay
   // button.
   void toggle(uint32_t now_ms);
 
-  // Closes the menu once CYD_MENU_TIMEOUT_S passes without a tap.
+  // Closes the menu once CYD_MENU_TIMEOUT_S passes without a tap, and ends
+  // the toast when its time is up.
   void tick(uint32_t now_ms);
+
+  // Shows a short message over the scene for a moment while the menu is
+  // closed, e.g. the name of an event that just started. `text` must stay
+  // valid (a string literal).
+  void toast(const char* text, uint32_t now_ms);
+
+  // While the menu is closed, a simulation with events also gets a button in
+  // a bottom corner (clear of the icon) that starts a random event.
 
   // Where the closed menu's icon takes taps (icon plus margin).
   const gfx::Rect& icon_area() const
@@ -63,6 +72,7 @@ class Menu : public display::Overlay
     kRoot,
     kSimulation,
     kAbout,
+    kEvents,  // the running simulation's events
     kSettings,
     kGroup,  // the settings in group_
   };
@@ -76,6 +86,8 @@ class Menu : public display::Overlay
     kSetting,  // arg: settings::Id
     kSim,      // arg: simulation index
     kAction,   // arg: action index of the running simulation
+    kEvent,    // arg: event index of the running simulation
+    kMore,     // the rows that didn't fit: next page of them
   };
 
   struct Item
@@ -86,6 +98,7 @@ class Menu : public display::Overlay
   };
 
   static constexpr int kMaxItems = 12;
+  static constexpr int kMaxRows = 32;  // rows a page may have, before paging
   static constexpr int kMaxGroups = 8;
 
   void open(Page page);
@@ -103,6 +116,13 @@ class Menu : public display::Overlay
   sim::Manager* sims_ = nullptr;
   Page page_ = Page::kClosed;
   int group_ = 0;
+  int first_row_ = 0;       // paging: the page's first row shown
+  int next_row_ = 0;        // paging: where More goes
+  gfx::Rect event_button_;  // a random event, for simulations with events
+  gfx::Rect event_hit_;     // the button plus some slack for touch
+  const char* toast_ = nullptr;
+  uint32_t toast_until_ms_ = 0;
+  gfx::Rect toast_rect_;
   uint32_t last_tap_ms_ = 0;
 
   gfx::Rect icon_;      // where the icon is drawn

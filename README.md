@@ -219,11 +219,23 @@ Simulation page and restored at boot:
   it up and drag it; let go and it flies on at the speed you moved it.
   When two balls collide, the slower one splits into two smaller, slightly
   faster halves; a ball divides at most 4 times, and the last division pops
-  it. A ball you are holding never splits. The **+** button in a bottom
-  corner adds one in a random colour, and an empty field gets a new ball
-  after 2 s.
-- **Space:** stars drifting past in three parallax layers on a dark sky. A
-  tap toggles warp speed.
+  it. A ball you are holding never splits. Its event, **New ball**, adds
+  one in a random colour, and an empty field gets a new ball after 2 s.
+- **Space:** stars drifting past in three parallax layers behind two
+  slowly drifting planets of seven kinds (gas giant, ocean world, rocky,
+  ice giant, ice, desert, toxic; the small one sometimes ringed), with
+  ships crossing now and then: an interceptor, a shuttle, a cargo hauler, a
+  wedge-shaped capital ship, a flying saucer, an organic alien ship and a
+  cube ship, all original designs in classic sci-fi styles
+  (`sims/space/tools/make_ships.py` draws them). A tap toggles warp speed.
+  When a planet has drifted off, a new one comes in. Far behind the stars
+  are one to three galaxies (spiral, barred spiral, elliptical, irregular)
+  or star clusters (globular, open). Events: **Meteor shower**, **Comet**,
+  **Supernova**, **Hyperspace** (the stars streak, the view flashes white
+  and arrives somewhere new), **Planet killer** (a superweapon's beam turns
+  a planet into a cloud of debris) and **Warp away** (an exploration ship
+  or a scrappy freighter, both original designs, flies in, stops, then
+  jumps away).
 - **Dwarves:** small dwarves drop from a hatch and have to reach the door.
   Each level is generated at random, in a cave (a dark, textured rock wall
   behind) of rough dirt floors with
@@ -265,7 +277,9 @@ the menu over the dimmed scene:
 
 - **Simulation:** the simulations, with the running one highlighted. Tap one
   to switch to it; the menu closes.
-- The running simulation's actions, below the pages: Dwarves has **Next
+- **Events** (only for a scene with events, e.g. Colliders): its events;
+  tap one to start it, and the menu closes.
+- The running scene's actions, below the pages: Dwarves has **Next
   level**, which skips to a new level. The menu closes.
 - **About:** the product name (`CONFIG_CYD_PRODUCT_NAME`, default `cydium`)
   and the version.
@@ -282,12 +296,24 @@ the menu over the dimmed scene:
     columns.
   - **Contrast:** how much granite stands out from dirt, from Subtle (a warm
     grey) to Max (a strong blue slate). Applies at once.
+- **Random event button:** a simulation with events (Colliders, Space)
+  has a **?** button in a bottom corner (opposite the menu icon if they
+  share a side) that starts one of its events at random.
+- **Settings > Simulations > Events:** how often the simulations' random
+  events happen: Off, Low (about every 2 minutes), Normal (45 s) or High
+  (15 s). Events can still be started by hand when Off. Games such as
+  Dwarves have none.
+
+- **Settings > Simulations > Event names** (checkbox, on by default): when
+  an event starts, at random or by hand, its name shows at the top of the
+  screen for a moment.
 
 Tap a checkbox to toggle it, a choice to cycle it, and a slider where along
 its bar you want it. Changes apply at once
-and are saved in NVS, so they survive a reboot. `<` goes back; `x`, a tap
-outside the panel or the BOOT button closes; and the menu closes by itself
-after 10 seconds without a touch.
+and are saved in NVS, so they survive a reboot. A page with more rows than
+fit shows **More** at the bottom, which steps through the rest. `<` goes
+back; `x`, a tap outside the panel or the BOOT button closes; and the menu
+closes by itself after 10 seconds without a touch.
 
 The defaults and the icon come from Kconfig. To change them, add the options
 to `src/sdkconfig.defaults` (shared by both images) and rebuild:
@@ -462,7 +488,10 @@ src/                  the ESP-IDF project (the only thing the build sees)
     sims/             one component per simulation (colliders, space,
                       dwarves)
     touch/            bit-banged XPT2046, Kconfig calibration
-    ui/               menu overlay, icon PNG and converter
+    ui/               menu overlay (pages, paging, toasts), icon PNG
+  tools/              build-time converters: png2rgb565.py (menu icon),
+                      png2sprite.py (sprite sheets, see cyd_add_sprite in
+                      components/gfx/project_include.cmake)
   test/               host unit tests (./build.sh --test)
 ```
 

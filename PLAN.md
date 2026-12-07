@@ -2,8 +2,9 @@
 
 Status (2026-12-07): the renderer, the scene framework, the menu and settings
 are done, and three scenes run: **Dwarves** (a game), **Colliders** and
-**Space** (simulations). Next is Phase 1 of the roadmap below: shared
-foundations (events, menu paging, sprite pipeline).
+**Space** (simulations). Phase 1 of the roadmap below (shared foundations:
+events, menu paging, sprite pipeline) is in; next is Phase 2, starting with
+Space.
 
 ## Overview
 
@@ -23,7 +24,7 @@ There are two kinds of scene:
 | --- | --- | --- |
 | Dwarves | game | done: generated levels, autopilot, six skills, lava, cave scenery |
 | Colliders | simulation | done: grab and throw balls; collisions split the slower one |
-| Space | simulation | parallax stars; planets, ships and events to come |
+| Space | simulation | parallax stars, seven kinds of drifting planet, galaxies and clusters, nine kinds of ship, six events |
 | Aquarium | simulation | to do |
 | Traffic junction | simulation | to do |
 | Countryside (isometric) | simulation | to do |
@@ -192,20 +193,27 @@ boot.
 
 ## Events (simulations)
 
-Planned for Phase 1; games are not required to have events.
+Games are not required to have events.
 
-- An `EventScheduler` (hardware-free, unit-tested) picks a random event from
-  the running simulation's list by weight, respecting each event's minimum
-  gap, scaled by a global **Events** setting (off, low, normal, high).
-- A manual trigger (an on-screen button in the scene, or a menu action) goes
-  through the same path, so random and manual events behave the same.
-- A short toast shows the event's name.
-- One event at a time; a manual trigger during one is queued.
+- A simulation lists its events (`sim::Event`: name, minimum gap, weight)
+  and starts one when asked (`start_event()`); `event_running()` says when
+  it is still playing out.
+- The Manager's `EventScheduler` (hardware-free, unit-tested) picks a random
+  event by weight at a random interval around a mean set by the **Events**
+  setting (Off; Low ~2 min; Normal 45 s; High 15 s), respecting each event's
+  minimum gap.
+- A trigger by hand goes through the same scheduler, ignoring the gap:
+  every simulation with events gets a **?** button (drawn by the menu
+  overlay in a bottom corner) that starts one at random by weight, and the
+  menu's Events page starts a chosen one. A scene may also trigger its own
+  (`ctx.events->trigger()`).
+- The menu shows the started event's name as a toast.
+- One event at a time; a trigger during one waits for it.
 
 | Simulation | Events |
 | --- | --- |
-| Colliders | new ball (its + button) |
-| Space | meteor shower, comet, supernova flash, convoy flyby |
+| Colliders | new ball |
+| Space | meteor shower, comet, supernova, hyperspace, planet killer, warp away |
 | Aquarium | feeding, visitor at the glass, plankton bloom, shark pass |
 | Traffic junction | emergency vehicle (cars pull over), rush hour, breakdown, rain |
 | Countryside | harvest, storm, hot-air balloon, season change |
@@ -228,12 +236,30 @@ in the last 20 s. Settings: Difficulty, Lava, Walls, Contrast.
 Balls on a dark grid. Grab one, drag it and let go to throw it. When two
 collide the slower one splits into two smaller, faster halves; a ball
 divides at most four times, and the last division pops it. A held ball never
-splits. The + button adds a ball.
+splits. Its event, New ball, adds one.
 
 ### Space (simulation)
 
-Stars drifting in three parallax layers; a tap toggles warp. To add: shaded
-planets, drifting ships and the events above.
+Stars drifting in three parallax layers behind two planets that drift
+slowly (a new one comes in when one has gone; stars hide behind them). A
+planet is one of seven looks (gas giant, ocean world, rocky, ice giant,
+ice, desert, toxic), each three materials in eight shades, with its
+surface from 3D value noise; it is rendered once into a cached image (about
+29 KB for both, allocated in begin()) and copied as it drifts. Ships cross
+now and then: original designs in classic sci-fi archetypes (interceptor,
+shuttle, hauler, wedge-shaped capital ship, flying saucer, organic alien
+ship, cube ship), never copies of a franchise's ships or names; they are drawn by
+`sims/space/tools/make_ships.py` and converted with the sprite pipeline. A
+tap toggles warp. Behind the stars are one to three deep-sky objects
+(spiral, barred spiral, elliptical and irregular galaxies; globular and
+open clusters), fixed and redrawn wherever a planet moves over them; a
+hyperspace jump brings new ones. Events: meteor shower, comet, supernova, hyperspace (a jump to a new view, with one flash
+to white and back: full-screen redraws tear on the panel, so the effect
+keeps them to two) and planet killer (inspired by sci-fi superweapons: a
+beam from off screen turns a planet into a cloud of debris; no station or
+franchise design) and warp away (an exploration ship or a scrappy freighter,
+original designs in the spirit of well-known sci-fi ships but not copies of
+them, flies in, stops and jumps away).
 
 ### Aquarium, Traffic junction (simulations)
 
@@ -255,9 +281,11 @@ planets, drifting ships and the events above.
 ### Assets
 
 Small sprites can be text art in the code (as in Dwarves). Larger art (fish,
-ships, cars, tiles) goes through a sprite pipeline: source PNGs converted at
-build time into 8-bit indexed sprite sheets with their palette, embedded in
-the image, and later replaceable from SD.
+ships, cars, tiles) goes through the sprite pipeline: `cyd_add_sprite()` in a
+component's CMakeLists converts a PNG sheet at build time
+(`src/tools/png2sprite.py`) into a `gfx::Sprite`: equal-width frames of
+pixel values 1..n (0 transparent) plus their n colours, which a scene loads
+into a block of its palette. Later, sheets may be replaceable from SD.
 
 ## Storage (planned)
 
@@ -279,12 +307,9 @@ drives day/night tinting and an optional clock overlay.
 
 Each step ships on its own.
 
-1. **Shared foundations.**
-   - Events for simulations: `EventScheduler` with host tests, toasts, the
-     Events setting; Colliders' New ball becomes its first event.
-   - Menu paging: the Simulation page fits 5 rows in landscape, and there
-     will be 7 scenes.
-   - Sprite pipeline: PNG to indexed sprite sheets.
+1. **Shared foundations** (done): events for simulations (scheduler,
+   toasts, Events setting and menu page; Colliders' New ball is the first
+   event), menu paging, and the sprite pipeline.
 2. **Simulations:** Space (planets, ships, events), then Aquarium, then
    Traffic junction; each with touch, events and tests.
 3. **Clock:** time sync, overlay, day/night tint.
