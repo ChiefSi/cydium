@@ -1,15 +1,14 @@
-#include "starfield.h"
+#include "space.h"
 
 #include "gfx/canvas.h"
 
-namespace starfield
+namespace space
 {
 namespace
 {
 
 // Palette layout.
-constexpr uint8_t kSpaceFirst = 1;  // 1..16: background gradient
-constexpr int kSpaceCount = 16;
+constexpr uint8_t kSky = 1;  // the background: one dark colour (a gradient banded on the panel)
 constexpr uint8_t kStarFirst = 32;  // 32..34: star colour per depth
 
 constexpr int32_t kOne = 256;               // fixed-point 1.0
@@ -24,20 +23,16 @@ gfx::Rect star_rect(int32_t x, int y, int depth)
 
 }  // namespace
 
-bool Starfield::begin(sim::Context& ctx)
+bool Space::begin(sim::Context& ctx)
 {
   sim::Surface& s = ctx.surface;
   gfx::Palette& p = s.palette();
-  for (int i = 0; i < kSpaceCount; ++i)
-    p.set(kSpaceFirst + i, 2 + i / 2, 2 + i / 3, 10 + i * 2);
+  p.set(kSky, 2, 2, 10);
   p.set(kStarFirst + 0, 110, 110, 140);
   p.set(kStarFirst + 1, 180, 180, 210);
   p.set(kStarFirst + 2, 255, 255, 240);
 
-  gfx::Canvas bg(s.bg());
-  const int h = s.height();
-  for (int y = 0; y < h; ++y)
-    bg.hline(0, y, s.width(), static_cast<uint8_t>(kSpaceFirst + y * kSpaceCount / h));
+  s.bg().clear(kSky);
 
   warp_ = false;
   for (auto& star : stars_)
@@ -48,7 +43,7 @@ bool Starfield::begin(sim::Context& ctx)
   return true;
 }
 
-void Starfield::place(Star& star, sim::Context& ctx, bool anywhere)
+void Space::place(Star& star, sim::Context& ctx, bool anywhere)
 {
   const int w = ctx.surface.width();
   star.depth = static_cast<uint8_t>(ctx.rng.below(10) < 6 ? 0 : ctx.rng.below(10) < 7 ? 1 : 2);
@@ -56,7 +51,7 @@ void Starfield::place(Star& star, sim::Context& ctx, bool anywhere)
   star.y = static_cast<int16_t>(ctx.rng.below(ctx.surface.height() - kSize[star.depth] + 1));
 }
 
-void Starfield::draw(const Star& star, sim::Context& ctx, bool erase)
+void Space::draw(const Star& star, sim::Context& ctx, bool erase)
 {
   const gfx::Rect r = star_rect(star.x, star.y, star.depth);
   gfx::Canvas fg(ctx.surface.fg());
@@ -64,7 +59,7 @@ void Starfield::draw(const Star& star, sim::Context& ctx, bool erase)
   ctx.surface.invalidate(r);
 }
 
-void Starfield::step(sim::Context& ctx, uint32_t dt_ms)
+void Space::step(sim::Context& ctx, uint32_t dt_ms)
 {
   const int32_t dt = static_cast<int32_t>(dt_ms > 100 ? 100 : dt_ms);
   const int32_t mult = warp_ ? kWarp : 1;
@@ -84,7 +79,7 @@ void Starfield::step(sim::Context& ctx, uint32_t dt_ms)
   }
 }
 
-void Starfield::tap(sim::Context& ctx, int x, int y)
+void Space::tap(sim::Context& ctx, int x, int y)
 {
   (void)ctx;
   (void)x;
@@ -92,4 +87,4 @@ void Starfield::tap(sim::Context& ctx, int x, int y)
   warp_ = !warp_;
 }
 
-}  // namespace starfield
+}  // namespace space

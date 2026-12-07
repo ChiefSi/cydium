@@ -53,7 +53,8 @@ class Manager
   bool restart();
 
   void step(uint32_t dt_ms);
-  void tap(int x, int y);
+  void tap(int x, int y);  // a whole touch: down and up at (x, y)
+  void touch(Touch phase, int x, int y);
 
   // The active simulation's menu actions (none if nothing runs).
   int action_count() const

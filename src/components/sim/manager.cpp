@@ -66,10 +66,16 @@ void Manager::action(int index)
 
 void Manager::tap(int x, int y)
 {
+  touch(Touch::kDown, x, y);
+  touch(Touch::kUp, x, y);
+}
+
+void Manager::touch(Touch phase, int x, int y)
+{
   if (active_ < 0)
     return;
   Context ctx{surface_, rng_};
-  sims_[active_]->tap(ctx, x, y);
+  sims_[active_]->touch(ctx, phase, x, y);
 }
 
 }  // namespace sim

@@ -214,11 +214,14 @@ nothing in `src/` has changed since they last passed.
 The main image runs one simulation at a time, chosen on the menu's
 Simulation page and restored at boot:
 
-- **Bounce** (renderer test): a gradient and grid on the background layer,
-  with bouncing balls on the foreground layer. Only the 16-row chunks the
-  balls touch are sent to the panel. A tap moves the red ball there.
-- **Starfield:** stars drifting past in three parallax layers. A tap toggles
-  warp speed.
+- **Colliders:** balls bounce around a dark grid. Press on a ball to pick
+  it up and drag it; let go and it flies on at the speed you moved it.
+  When two balls collide, the slower one splits into two smaller, slightly
+  faster halves; a ball divides at most 4 times, and the last division pops
+  it. A ball you are holding never splits. The menu's **New ball** adds one
+  in a random colour, and an empty field gets a new ball after 2 s.
+- **Space:** stars drifting past in three parallax layers on a dark sky. A
+  tap toggles warp speed.
 - **Dwarves:** small dwarves drop from a hatch and have to reach the door.
   Each level is generated at random, in a cave (a dark, textured rock wall
   behind) of rough dirt floors with
@@ -454,7 +457,7 @@ src/                  the ESP-IDF project (the only thing the build sees)
     settings/         bool/enum settings registry saved in NVS
     sim/              hardware-free: Simulation interface, Manager, Surface,
                       Rng
-    sims/             one component per simulation (bounce, starfield,
+    sims/             one component per simulation (colliders, space,
                       dwarves)
     touch/            bit-banged XPT2046, Kconfig calibration
     ui/               menu overlay, icon PNG and converter

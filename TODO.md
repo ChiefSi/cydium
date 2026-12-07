@@ -21,13 +21,17 @@ emulator, the BOOT button fix and Dwarves. Tick items off as they are done.
 Only the board can show display, touch and timing behaviour; the emulator
 isn't timing-accurate.
 
-- [ ] Simulations: switching between Bounce, Starfield and Dwarves redraws
+- [ ] Simulations: switching between Colliders, Space and Dwarves redraws
       cleanly with the right palette.
 - [ ] The chosen simulation survives a reboot.
 - [ ] Rotating while each simulation runs restarts it correctly (Dwarves
       starts a new level).
-- [ ] Starfield: frame rate in the serial log (most chunks are dirty), and a
+- [ ] Space: frame rate in the serial log (most chunks are dirty), and a
       tap toggles warp.
+- [ ] Colliders: grabbing a ball by touch on the resistive panel, throwing
+      it (speed and direction kept), splitting and popping; the touch's
+      release arrives 100 ms after lifting.
+- [ ] Colliders: frame rate with many small balls (up to 64).
 - [ ] Touch and display still behave normally after the emulator refactor
       (code moved into `display/orientation.cpp` and
       `touch/calibration.cpp`; the input task's core is now chosen in code).

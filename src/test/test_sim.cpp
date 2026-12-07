@@ -1,10 +1,10 @@
 #include <cstring>
 
-#include "bounce.h"
+#include "colliders.h"
 #include "dwarves.h"
 #include "gfx.h"
 #include "sim.h"
-#include "starfield.h"
+#include "space.h"
 #include "unity.h"
 
 namespace
@@ -217,16 +217,40 @@ void exercise(sim::Simulation& sim)
   }
 }
 
-void test_bounce_runs()
+void test_colliders_runs()
 {
-  bounce::Bounce b;
-  exercise(b);
+  colliders::Colliders c;
+  TEST_ASSERT_EQUAL(1, c.action_count());  // New ball
+  exercise(c);
 }
 
-void test_starfield_runs()
+void test_colliders_grab_by_touch()
 {
-  starfield::Starfield sf;
-  exercise(sf);
+  FakeSurface s;
+  sim::Manager m(s, 7);
+  colliders::Colliders c;
+  m.add(c);
+  TEST_ASSERT_TRUE(m.select(0));
+  const colliders::Ball* target = nullptr;
+  for (int i = 0; i < c.field().capacity() && !target; ++i)
+    if (c.field().ball(i).alive)
+      target = &c.field().ball(i);
+  TEST_ASSERT_NOT_NULL(target);
+  m.touch(sim::Touch::kDown, static_cast<int>(target->x), static_cast<int>(target->y));
+  TEST_ASSERT_TRUE(c.field().held() >= 0);
+  m.touch(sim::Touch::kMove, 120, 160);
+  m.step(33);
+  m.touch(sim::Touch::kUp, 120, 160);
+  TEST_ASSERT_EQUAL(-1, c.field().held());
+  const int before = c.field().alive();
+  m.action(0);  // New ball
+  TEST_ASSERT_EQUAL(before + 1, c.field().alive());
+}
+
+void test_space_runs()
+{
+  space::Space sp;
+  exercise(sp);
 }
 
 void test_dwarves_runs()
@@ -243,7 +267,8 @@ void run_sim_tests()
   RUN_TEST(test_rng_is_repeatable_and_in_range);
   RUN_TEST(test_manager_switches_simulations);
   RUN_TEST(test_manager_handles_failed_begin);
-  RUN_TEST(test_bounce_runs);
-  RUN_TEST(test_starfield_runs);
+  RUN_TEST(test_colliders_runs);
+  RUN_TEST(test_colliders_grab_by_touch);
+  RUN_TEST(test_space_runs);
   RUN_TEST(test_dwarves_runs);
 }

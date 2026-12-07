@@ -8,6 +8,15 @@
 namespace sim
 {
 
+// A touch's phases: a new press, the finger moving while held, and its
+// release (at the last place it was seen).
+enum class Touch : uint8_t
+{
+  kDown,
+  kMove,
+  kUp,
+};
+
 // What a simulation gets from the Manager on every call.
 struct Context
 {
@@ -46,6 +55,14 @@ class Simulation
     (void)ctx;
     (void)x;
     (void)y;
+  }
+
+  // Every phase of a touch the menu didn't take. By default a press is a
+  // tap; override for holding and dragging.
+  virtual void touch(Context& ctx, Touch phase, int x, int y)
+  {
+    if (phase == Touch::kDown)
+      tap(ctx, x, y);
   }
 
   // Things the menu offers to do to this simulation while it runs, such as

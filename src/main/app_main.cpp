@@ -4,10 +4,11 @@
 // pages; taps elsewhere go to the simulation. Frame rate and heap are logged every 5 seconds.
 
 #include <cinttypes>
+#include <cstdlib>
 
 #include "board.h"
-#include "bounce.h"
 #include "buildinfo.h"
+#include "colliders.h"
 #include "display.h"
 #include "dwarves.h"
 #include "esp_heap_caps.h"
@@ -22,7 +23,7 @@
 #include "renderer.h"
 #include "settings.h"
 #include "sim.h"
-#include "starfield.h"
+#include "space.h"
 #include "touch.h"
 
 namespace
@@ -40,8 +41,10 @@ struct InputEvent
 {
   enum class Kind : uint8_t
   {
-    kTap,   // touch: a new press, raw sample in tap
-    kBoot,  // BOOT button pressed
+    kPress,    // touch: a new press, raw sample in tap
+    kMove,     // touch: still held, moved to tap
+    kRelease,  // touch: let go (tap is the last place seen)
+    kBoot,     // BOOT button pressed
   };
   Kind kind;
   touch::RawSample tap;
@@ -86,8 +89,8 @@ RendererSurface s_surface(s_renderer);
 sim::Manager s_sims(s_surface);
 
 // The registered simulations, in menu order.
-bounce::Bounce s_bounce;
-starfield::Starfield s_starfield;
+colliders::Colliders s_colliders;
+space::Space s_space;
 dwarves::Dwarves s_dwarves;
 
 void select_simulation(int index)
@@ -149,28 +152,47 @@ void on_setting_changed(settings::Id id, uint8_t value, void*)
 constexpr int kInputPollMs = 20;
 constexpr int kBootDebounce = 2;  // samples the BOOT button must hold steady
 
-// Samples touch and the BOOT button. Queues one tap per touch press (a new
-// press needs a clear release of at least 100 ms first) and one event per
-// debounced BOOT press.
+constexpr int kReleaseMs = 100;  // no contact this long ends a touch
+constexpr int kMoveSlack = 15;   // raw units (about a pixel) a held touch must move to send a move
+constexpr UBaseType_t kRoomForRelease = 3;  // moves are dropped below this much queue space
+
+// Samples touch and the BOOT button. Queues a press for each new touch (a
+// new press needs a clear release first), moves while it is held, its
+// release, and one event per debounced BOOT press. Moves are only queued
+// with room to spare, so a press's release is never dropped.
 void input_task(void*)
 {
   bool down = false;
   int up_ms = 0;
+  touch::RawSample last{};
   bool boot_down = false;
   int boot_steady = 0;
   for (;;)
   {
-    InputEvent e{InputEvent::Kind::kTap, {}};
+    InputEvent e{InputEvent::Kind::kPress, {}};
     if (touch::irq_active() && touch::read_raw(&e.tap))
     {
       if (!down)
+      {
         xQueueSend(s_input, &e, 0);
+        last = e.tap;
+      }
+      else if (std::abs(e.tap.x - last.x) + std::abs(e.tap.y - last.y) >= kMoveSlack &&
+               uxQueueSpacesAvailable(s_input) >= kRoomForRelease)
+      {
+        e.kind = InputEvent::Kind::kMove;
+        xQueueSend(s_input, &e, 0);
+        last = e.tap;
+      }
       down = true;
       up_ms = 0;
     }
-    else if (down && (up_ms += kInputPollMs) >= 100)
+    else if (down && (up_ms += kInputPollMs) >= kReleaseMs)
     {
       down = false;
+      e.kind = InputEvent::Kind::kRelease;
+      e.tap = last;
+      xQueueSend(s_input, &e, portMAX_DELAY);  // must arrive
     }
 
     const bool boot = board::boot_button_down();
@@ -208,8 +230,8 @@ extern "C" void app_main()
 
   ESP_ERROR_CHECK(s_renderer.begin());
   s_sims.seed(esp_random());
-  s_sims.add(s_bounce);
-  s_sims.add(s_starfield);
+  s_sims.add(s_colliders);  // the order is saved: sim.active indexes it
+  s_sims.add(s_space);
   s_sims.add(s_dwarves);
   s_dwarves.set_difficulty(
       static_cast<dwarves::Difficulty>(settings::get(settings::Id::kDwarvesLevel)));
@@ -223,9 +245,10 @@ extern "C" void app_main()
   board::set_backlight(255);
 
   ESP_ERROR_CHECK(touch::init());
-  s_input = xQueueCreate(8, sizeof(InputEvent));
+  s_input = xQueueCreate(16, sizeof(InputEvent));
   xTaskCreatePinnedToCore(input_task, "input", 3072, nullptr, 5, nullptr, kInputCore);
 
+  bool menu_touch = false;  // the current touch started on the menu
   int frames = 0;
   int chunks = 0;
   int64_t next_log_us = esp_timer_get_time() + 5000 * 1000;
@@ -244,9 +267,21 @@ extern "C" void app_main()
       }
       const touch::RawSample& s = e.tap;
       const touch::Point p = touch::to_screen(s, display::orientation());
-      ESP_LOGI(kTag, "tap raw=(%u,%u) screen=(%d,%d)", s.x, s.y, p.x, p.y);
-      if (!s_menu.tap(p.x, p.y, now_ms()))
-        s_sims.tap(p.x, p.y);
+      if (e.kind == InputEvent::Kind::kPress)
+      {
+        ESP_LOGI(kTag, "tap raw=(%u,%u) screen=(%d,%d)", s.x, s.y, p.x, p.y);
+        // A touch belongs to whatever it started on: the menu or the scene.
+        menu_touch = s_menu.tap(p.x, p.y, now_ms());
+        if (!menu_touch)
+          s_sims.touch(sim::Touch::kDown, p.x, p.y);
+      }
+      else if (!menu_touch)
+      {
+        if (e.kind == InputEvent::Kind::kRelease)
+          s_sims.touch(sim::Touch::kUp, p.x, p.y);
+        else if (!s_menu.is_open())  // opened with BOOT mid-drag: hold still
+          s_sims.touch(sim::Touch::kMove, p.x, p.y);
+      }
     }
     const uint32_t ms = now_ms();
     s_menu.tick(ms);
