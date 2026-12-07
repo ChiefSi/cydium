@@ -25,7 +25,7 @@ There are two kinds of scene:
 | Dwarves | game | done: generated levels, autopilot, six skills, lava, cave scenery |
 | Colliders | simulation | done: grab and throw balls; collisions split the slower one |
 | Space | simulation | parallax stars, seven kinds of drifting planet, galaxies and clusters, nine kinds of ship, six events |
-| Aquarium | simulation | 13 kinds of sea life, kelp, bubbles, food, three events |
+| Aquarium | simulation | 11 kinds of sea life coming and going, kelp, bubbles, three foods, three events |
 | Traffic junction | simulation | to do |
 | Countryside (isometric) | simulation | to do |
 | Cityscape (isometric) | simulation | to do |
