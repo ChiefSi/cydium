@@ -40,7 +40,8 @@ Rect panel_rect(int w, int play_h, int h)
 
 bool Dwarves::begin(sim::Context& ctx)
 {
-  art::setup_palette(ctx.surface.palette());
+  art::setup_palette(ctx.surface.palette(), contrast_);
+  recolour_ = false;
   reserved_ = ctx.surface.reserved();
   layout(ctx);
   new_level(ctx, false);  // also on rotation: a new level for the new shape
@@ -457,6 +458,12 @@ void Dwarves::redraw_fg(sim::Context& ctx)
 
 void Dwarves::step(sim::Context& ctx, uint32_t dt_ms)
 {
+  if (recolour_)
+  {
+    art::set_granite(ctx.surface.palette(), contrast_);
+    ctx.surface.invalidate_all();  // a palette change shows only when redrawn
+    recolour_ = false;
+  }
   since_touch_ms_ =
       since_touch_ms_ + dt_ms < since_touch_ms_ ? since_touch_ms_ : since_touch_ms_ + dt_ms;
   phase_ms_ += dt_ms;

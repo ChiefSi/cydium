@@ -1,5 +1,6 @@
 #include <cstdio>
 
+#include "art.h"
 #include "autopilot.h"
 #include "gfx.h"
 #include "level.h"
@@ -435,6 +436,20 @@ void test_skill_rules_and_counts()
   TEST_ASSERT_FALSE(f.world.can_assign(0, Skill::kWaller));   // none left, and busy digging
 }
 
+void test_granite_contrast()
+{
+  // Each contrast step gives granite different colours; dirt stays as it is.
+  gfx::Palette lo, hi;
+  dwarves::art::setup_palette(lo, 0);
+  dwarves::art::setup_palette(hi, dwarves::art::kMaxContrast);
+  TEST_ASSERT_TRUE(lo[dwarves::pal::kGraniteFirst] != hi[dwarves::pal::kGraniteFirst]);
+  TEST_ASSERT_EQUAL(lo[dwarves::pal::kDirtFirst], hi[dwarves::pal::kDirtFirst]);
+  gfx::Palette mid = lo;
+  dwarves::art::set_granite(mid, dwarves::art::kMaxContrast);
+  for (int i = 0; i < 256; ++i)
+    TEST_ASSERT_EQUAL(hi[i], mid[i]);
+}
+
 void test_goal_saves()
 {
   Fixture f;
@@ -530,6 +545,7 @@ void run_dwarves_tests()
   RUN_TEST(test_exploder_blasts_dirt);
   RUN_TEST(test_exploder_spares_granite);
   RUN_TEST(test_skill_rules_and_counts);
+  RUN_TEST(test_granite_contrast);
   RUN_TEST(test_goal_saves);
   RUN_TEST(test_generated_levels_portrait);
   RUN_TEST(test_generated_levels_landscape);

@@ -66,6 +66,12 @@ class Dwarves : public sim::Simulation
   {
     options_.walls = a;
   }
+  // Applies at once: granite's distinctness from dirt, 0 .. art::kMaxContrast.
+  void set_contrast(int contrast)
+  {
+    contrast_ = contrast;
+    recolour_ = true;
+  }
 
  private:
   enum class Phase : uint8_t
@@ -104,6 +110,8 @@ class Dwarves : public sim::Simulation
   Autopilot pilot_;
   Difficulty difficulty_ = Difficulty::kMedium;
   Options options_;  // what levels are generated with
+  int contrast_ = 2;
+  bool recolour_ = false;  // the contrast changed: set the granite colours
   Phase phase_ = Phase::kIntro;
   uint32_t seed_ = 1;
   int attempt_ = 0;

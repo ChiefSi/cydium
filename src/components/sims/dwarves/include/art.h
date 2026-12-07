@@ -48,7 +48,13 @@ constexpr uint8_t kCursorEdge = 189;
 constexpr uint8_t kFlame = 190;  // 190..191
 }  // namespace ix
 
-void setup_palette(gfx::Palette& p);
+// Granite's distinctness from dirt, 0 (subtle) .. kMaxContrast.
+constexpr int kMaxContrast = 4;
+
+void setup_palette(gfx::Palette& p, int contrast);
+// Sets just the granite colours, e.g. when the contrast setting changes; the
+// screen must then be redrawn.
+void set_granite(gfx::Palette& p, int contrast);
 // Sets the lava colours for animation step `phase`; the lava areas must then
 // be redrawn.
 void cycle_lava(gfx::Palette& p, int phase);

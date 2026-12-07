@@ -206,7 +206,28 @@ void rgb(gfx::Palette& p, uint8_t i, int r, int g, int b)
 
 }  // namespace
 
-void setup_palette(gfx::Palette& p)
+void set_granite(gfx::Palette& p, int contrast)
+{
+  // 4 shades from the surface down, each with two rock tones, a dark fleck
+  // and a pale one. Contrast blends from a warm grey close to the dirt to a
+  // strongly blue slate, and deepens the shading.
+  static const int kSubtle[4][3] = {
+      {134, 128, 124}, {114, 108, 106}, {52, 48, 48}, {192, 182, 176}};
+  static const int kStrong[4][3] = {{92, 118, 176}, {66, 88, 146}, {22, 28, 52}, {200, 216, 244}};
+  const int c = std::clamp(contrast, 0, kMaxContrast);
+  for (int s = 0; s < 4; ++s)
+    for (int k = 0; k < 4; ++k)
+    {
+      const int pct = 100 - s * (8 + 2 * c);
+      int rgb_c[3];
+      for (int i = 0; i < 3; ++i)
+        rgb_c[i] =
+            (kSubtle[k][i] * (kMaxContrast - c) + kStrong[k][i] * c) / kMaxContrast * pct / 100;
+      rgb(p, static_cast<uint8_t>(pal::kGraniteFirst + s * 4 + k), rgb_c[0], rgb_c[1], rgb_c[2]);
+    }
+}
+
+void setup_palette(gfx::Palette& p, int contrast)
 {
   // The cave wall: dark warm grey, darker with depth; a crack, the rock and
   // a lighter patch per band, only a few shades apart so it stays subtle.
@@ -231,16 +252,7 @@ void setup_palette(gfx::Palette& p)
   for (int i = 0; i < pal::kBrickCount; ++i)
     rgb(p, pal::kBrickFirst + i, 214 - (i & 1) * 26 - (i >= 2) * 10, 170 - (i & 1) * 22,
         100 - (i & 1) * 16);
-  // Granite: 4 shades from the surface down, each with two greys, a dark
-  // fleck and a pink one (feldspar).
-  const int granite[4][3] = {{140, 134, 136}, {118, 114, 120}, {58, 54, 60}, {200, 160, 150}};
-  for (int s = 0; s < 4; ++s)
-    for (int k = 0; k < 4; ++k)
-    {
-      const int pct = 100 - s * 9;
-      rgb(p, pal::kGraniteFirst + s * 4 + k, granite[k][0] * pct / 100, granite[k][1] * pct / 100,
-          granite[k][2] * pct / 100);
-    }
+  set_granite(p, contrast);
   rgb(p, pal::kLadderFirst + 0, 214, 172, 104);  // near rail
   rgb(p, pal::kLadderFirst + 1, 176, 132, 76);   // rung
   rgb(p, pal::kLadderFirst + 2, 150, 108, 60);   // far rail
