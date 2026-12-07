@@ -5,14 +5,16 @@ emulator, the BOOT button fix and Walkers. Tick items off as they are done.
 
 ## Git
 
-- [ ] `feat/walkers` (`c1f3a23`) is committed but not merged to `main` or
-      pushed.
+- [x] `feat/walkers` (`c1f3a23`) is committed but not merged to `main` or
+      pushed. Merged with the rope ladder (`39ca7ad`) on 2026-12-07.
 - [ ] Review the merged work. `gh` isn't installed, so these went to `main`
       by local `--no-ff` merges with no pull request:
   - [ ] simulation framework: `db8706f` (merge `4e6f6bd`)
   - [ ] emulator: `385d4c7` (merge `7a42df0`)
   - [ ] BOOT button fix: `ee9e762` (merge `24cf29e`)
-  - [ ] Walkers: `c1f3a23` (not merged yet)
+  - [ ] Walkers: `c1f3a23` (merge `39ca7ad`)
+  - [ ] Windows build and flashing: `a084b34` (merge `a5528b3`)
+  - [ ] Walkers rope ladder: `a7184f5` (merge `39ca7ad`)
 
 ## Check on the board
 

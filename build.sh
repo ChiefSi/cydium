@@ -332,7 +332,8 @@ if ((BUILD)); then
   echo
   echo "Artefacts in ${OUT_DIR}/:"
   ls -l "${OUT_DIR}"
-  if [[ -x ${OUT_DIR}/emulator/cydium-emulator ]]; then
+  # -f, not -x: files built on Windows are never marked executable.
+  if [[ -f ${OUT_DIR}/emulator/cydium-emulator ]]; then
     echo
     if ((WINDOWS)); then
       # A static Linux program: run it in any WSL distribution.
