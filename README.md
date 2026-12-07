@@ -218,8 +218,9 @@ Simulation page and restored at boot:
   it up and drag it; let go and it flies on at the speed you moved it.
   When two balls collide, the slower one splits into two smaller, slightly
   faster halves; a ball divides at most 4 times, and the last division pops
-  it. A ball you are holding never splits. The menu's **New ball** adds one
-  in a random colour, and an empty field gets a new ball after 2 s.
+  it. A ball you are holding never splits. The **+** button in a bottom
+  corner adds one in a random colour, and an empty field gets a new ball
+  after 2 s.
 - **Space:** stars drifting past in three parallax layers on a dark sky. A
   tap toggles warp speed.
 - **Dwarves:** small dwarves drop from a hatch and have to reach the door.
