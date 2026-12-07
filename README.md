@@ -1,15 +1,16 @@
 # cydium
 
-Ambient pixel-art simulations for the ESP32-2432S028R ("Cheap Yellow
-Display"), written in C++ on plain ESP-IDF. See [PLAN.md](PLAN.md) for the
-design and roadmap.
+Ambient pixel-art simulations and games for the ESP32-2432S028R ("Cheap
+Yellow Display"), written in C++ on plain ESP-IDF. See [PLAN.md](PLAN.md)
+for the design and roadmap.
 
-**Status:** Phase 2 (renderer), the start of Phase 3 (simulation framework)
-and of Phase 4 (menu): indexed layers composited to the panel in dirty 16-row
-chunks, two demo simulations chosen from the menu, and display settings
-saved in NVS. A
-[diagnostic image](#diagnostic-image) helps work out a board's panel and touch
-settings, and an [emulator](#emulator) runs the image on a PC.
+**Status:** three scenes, chosen from a touch menu: the game **Dwarves**
+and the simulations **Colliders** and **Space**, drawn as indexed layers
+composited to the panel in dirty 16-row chunks, with settings saved in NVS.
+Next are shared foundations for more simulations: random events, menu
+paging and a sprite pipeline. A [diagnostic image](#diagnostic-image) helps
+work out a board's panel and touch settings, and an [emulator](#emulator)
+runs the image on a PC.
 
 ## Dependencies
 
