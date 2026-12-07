@@ -46,7 +46,7 @@ isn't timing-accurate.
 
 - [ ] Emulator page: clicks, the BOOT button and `B` key, zoom, backlight
       and invert. So far it has only been driven with `curl`.
-- [ ] Under WSL2, open the page from a Windows browser.
+- [x] Under WSL2, open the page from a Windows browser.
 
 ## Decisions to confirm
 
@@ -55,8 +55,9 @@ isn't timing-accurate.
 - [ ] Walkers level ends: early as soon as the target can't be reached;
       after 60 s without progress once all are out; and after 8 minutes.
 - [ ] Walkers art and palette (original sprites; blue clothes, random hair).
-- [ ] Walkers ladder tuning: unrolls 4 rows and is climbed 2 px per tick;
+- [x] Walkers ladder tuning: unrolls 4 rows and is climbed 2 px per tick;
       a carrier lets it down at the first ledge it walks off, however low.
+      Accepted after trying it in the emulator on 2026-12-07.
 - [ ] The Walkers Difficulty default (Medium) is hard-coded in
       `settings.cpp`; other setting defaults come from Kconfig.
 
