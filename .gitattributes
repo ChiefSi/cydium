@@ -1,0 +1,4 @@
+# Keep LF everywhere: build.sh and the files copied into the Linux build
+# container break with CRLF, which Git for Windows checks out by default.
+* text=auto eol=lf
+*.png binary

@@ -4,7 +4,7 @@
 # the repository root.
 #
 # Usage: build.sh [--target NAME] [--test] [--no-build] [--no-build-emulator]
-#                 [--flash] [--console] [--port DEV] [ENGINE BUILD ARGS...]
+#                 [--flash [--manual-boot]] [--console] [--port DEV] [ENGINE BUILD ARGS...]
 #
 #   --target NAME  image to build (default: cydium). "cydium" is the project
 #                  in src/; any other name is the project in src/apps/NAME/,
@@ -18,10 +18,14 @@
 #                  target also builds it (the same image for ESP-IDF's linux
 #                  target) into OUT_DIR/emulator/cydium-emulator
 #   --flash        after building, flash the image with esptool from .venv
+#   --manual-boot  with --flash: don't reset the board into download mode
+#                  through DTR/RTS (which fails on some boards, notably from
+#                  Windows); ask for BOOT and RST to be pressed instead
 #   --console      after building (and flashing), open the serial console
 #                  with pyserial's miniterm from .venv (Ctrl+] to exit)
 #   --port DEV     serial port for --flash and --console (default: $PORT, or
-#                  /dev/ttyUSB0)
+#                  /dev/ttyUSB0; on Windows there is no default: give the
+#                  COM port, e.g. COM4)
 #   -h, --help     show this help
 #
 # Any other arguments are passed straight to `<engine> build`, e.g.
@@ -32,7 +36,7 @@
 #   IDF_TARGET   chip target (default: esp32)
 #   OUT_DIR      output folder (default: <repo>/build/<target>; a relative
 #                path is taken from the current directory)
-#   PORT         serial port (default: /dev/ttyUSB0)
+#   PORT         serial port (default: /dev/ttyUSB0; none on Windows)
 #   BAUD         flash and console baud rate (default: 115200; some CH340
 #                chips on these boards fail at higher rates)
 #   CONTAINER_ENGINE  podman or docker (default: podman if installed, else docker)
@@ -52,6 +56,25 @@ while [[ -L $src ]]; do
 done
 ROOT=$(cd -P "$(dirname "$src")" && pwd)
 
+# Windows: run from Git Bash (MSYS2) or Cygwin, with a Windows container engine
+# (Podman Desktop or Docker Desktop) and a Windows Python venv.
+WINDOWS=0
+case $(uname -s) in
+  MINGW* | MSYS* | CYGWIN*) WINDOWS=1 ;;
+esac
+
+# A path as the container engine and Python expect it: unchanged on Linux,
+# C:/... on Windows.
+host_path()
+{
+  if ((WINDOWS)); then
+    cygpath -m -- "$1"
+  else
+    printf '%s
+' "$1"
+  fi
+}
+
 # ---------------------------------------------------------------- arguments
 TARGET=cydium
 BUILD=1
@@ -59,7 +82,8 @@ EMULATOR=1
 TEST=0
 FLASH=0
 CONSOLE=0
-PORT=${PORT:-/dev/ttyUSB0}
+MANUAL_BOOT=0
+PORT=${PORT:-}
 BAUD=${BAUD:-115200}
 engine_args=()
 while (($#)); do
@@ -75,6 +99,7 @@ while (($#)); do
     --no-build-emulator) EMULATOR=0; shift ;;
     --flash) FLASH=1; shift ;;
     --console) CONSOLE=1; shift ;;
+    --manual-boot) MANUAL_BOOT=1; shift ;;
     --port)
       [[ $# -ge 2 ]] || { echo "--port needs a device" >&2; exit 2; }
       PORT=$2
@@ -109,24 +134,48 @@ if ((!BUILD && !TEST)) && ((${#engine_args[@]})); then
   echo "--no-build: unexpected arguments: ${engine_args[*]}" >&2
   exit 2
 fi
+if ((MANUAL_BOOT && !FLASH)); then
+  echo "--manual-boot needs --flash" >&2
+  exit 2
+fi
+if ((MANUAL_BOOT)) && [[ ! -t 0 ]]; then
+  echo "--manual-boot needs a terminal to wait for the BOOT and RST presses" >&2
+  exit 2
+fi
 if ((!BUILD && !TEST && !FLASH && !CONSOLE)); then
   echo "--no-build without --test, --flash or --console has nothing to do" >&2
   exit 2
 fi
 
 # Check the host tools up front, so a long build isn't wasted.
-PYTHON=$ROOT/.venv/bin/python
+if [[ -z $PORT ]]; then
+  if ((WINDOWS)); then
+    if ((FLASH || CONSOLE)); then
+      echo "give the board's COM port with --port (e.g. --port COM4), or set PORT" >&2
+      exit 2
+    fi
+  else
+    PORT=/dev/ttyUSB0
+  fi
+fi
+if ((WINDOWS)); then
+  VENV_BIN=$ROOT/.venv/Scripts
+  PYTHON=$VENV_BIN/python.exe
+else
+  VENV_BIN=$ROOT/.venv/bin
+  PYTHON=$VENV_BIN/python
+fi
 if ((FLASH || CONSOLE)); then
   if [[ ! -x $PYTHON ]]; then
     echo "no Python venv at $ROOT/.venv; see Quick start in README.md" >&2
     exit 1
   fi
   if ((FLASH)) && ! "$PYTHON" -c 'import esptool' 2> /dev/null; then
-    echo "esptool missing: $ROOT/.venv/bin/pip install esptool" >&2
+    echo "esptool missing: $VENV_BIN/pip install esptool" >&2
     exit 1
   fi
   if ((CONSOLE)) && ! "$PYTHON" -c 'import serial.tools.miniterm' 2> /dev/null; then
-    echo "pyserial missing: $ROOT/.venv/bin/pip install pyserial" >&2
+    echo "pyserial missing: $VENV_BIN/pip install pyserial" >&2
     exit 1
   fi
 fi
@@ -186,21 +235,62 @@ case $ENGINE in
 esac
 [[ -n ${IDF_VERSION:-} ]] && engine_common+=(--build-arg "IDF_VERSION=${IDF_VERSION}")
 [[ -n ${IDF_TARGET:-} ]] && engine_common+=(--build-arg "IDF_TARGET=${IDF_TARGET}")
+# Paths handed to the engine. On Windows they are converted by host_path, and
+# MSYS2's own argument conversion is turned off for the engine (only) so it
+# can't mangle the rest.
+CONTAINERFILE=$(host_path "$ROOT/Containerfile")
+CONTEXT=$(host_path "$ROOT")
+engine()
+{
+  if ((WINDOWS)); then
+    MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "$ENGINE" "$@"
+  else
+    "$ENGINE" "$@"
+  fi
+}
+
+# Podman on Windows and macOS is a client for a Podman machine (remote mode),
+# which doesn't support `build --output`.
+REMOTE=0
+if ((BUILD)) && [[ $ENGINE == *podman* ]] &&
+  [[ $(engine info --format '{{.Host.ServiceIsRemote}}' 2> /dev/null) == true ]]; then
+  REMOTE=1
+fi
+
+# export_stage STAGE DEST [BUILD ARGS...]: build STAGE (a FROM scratch stage
+# holding only output files) and put its files in DEST.
+export_stage()
+{
+  local stage=$1 dest=$2
+  shift 2
+  if ((!REMOTE)); then
+    engine build --target "$stage" --output "type=local,dest=$(host_path "$dest")" "$@"
+    return
+  fi
+  # Remote: build a temporary image, then copy its files out of a container
+  # made from it (never started; a scratch image has no command, so give one).
+  local tag=localhost/cydium-export-$stage ctr status=0
+  engine build --target "$stage" --tag "$tag" "$@"
+  ctr=$(engine create "$tag" /none)
+  mkdir -p -- "$dest"
+  engine cp "$ctr:/." "$(host_path "$dest")" || status=$?
+  engine rm "$ctr" > /dev/null || true
+  engine rmi "$tag" > /dev/null || true
+  return "$status"
+}
 
 # ---------------------------------------------------------------- test
 if ((TEST)); then
   echo "Running host unit tests (src/test)"
   # A cached result means src/ is unchanged since the tests last passed.
-  "$ENGINE" build --target test "${engine_common[@]}" \
-    ${engine_args[@]+"${engine_args[@]}"} -f "$ROOT/Containerfile" "$ROOT"
+  engine build --target test"${engine_common[@]}" \
+    ${engine_args[@]+"${engine_args[@]}"} -f "$CONTAINERFILE" "$CONTEXT"
   echo "Host unit tests passed"
 fi
 
 # ---------------------------------------------------------------- build
 if ((BUILD)); then
   args=(
-    --target artifacts
-    --output "type=local,dest=${TMP_DIR}"
     --build-arg "APP=${TARGET}"
     ${engine_common[@]+"${engine_common[@]}"}
   )
@@ -219,14 +309,14 @@ if ((BUILD)); then
 
   echo "Building target '$TARGET' ($PROJECT_DIR), ${git_describe}"
   rm -rf "${TMP_DIR}"
-  "$ENGINE" build "${args[@]}" ${engine_args[@]+"${engine_args[@]}"} \
-    -f "$ROOT/Containerfile" "$ROOT"
+  export_stage artifacts "$TMP_DIR" "${args[@]}" ${engine_args[@]+"${engine_args[@]}"} \
+    -f "$CONTAINERFILE" "$CONTEXT"
 
   if ((EMULATOR)) && [[ $TARGET == cydium ]]; then
     echo "Building the emulator (--no-build-emulator to skip)"
-    "$ENGINE" build --target emulator-artifacts --output "type=local,dest=${TMP_DIR}/emulator" \
+    export_stage emulator-artifacts "$TMP_DIR/emulator" \
       --build-arg "CYD_GIT_DESCRIBE=${git_describe}" ${engine_common[@]+"${engine_common[@]}"} \
-      ${engine_args[@]+"${engine_args[@]}"} -f "$ROOT/Containerfile" "$ROOT"
+      ${engine_args[@]+"${engine_args[@]}"} -f "$CONTAINERFILE" "$CONTEXT"
   fi
 
   # Only replace the previous output once the build has succeeded.
@@ -244,8 +334,14 @@ if ((BUILD)); then
   ls -l "${OUT_DIR}"
   if [[ -x ${OUT_DIR}/emulator/cydium-emulator ]]; then
     echo
-    echo "Emulator: ${OUT_DIR}/emulator/cydium-emulator [--addr ADDR] [--port PORT],"
-    echo "then open http://127.0.0.1:8240/ (or ADDR:PORT)"
+    if ((WINDOWS)); then
+      # A static Linux program: run it in any WSL distribution.
+      echo "Emulator: wsl ${OUT_DIR#"$ROOT"/}/emulator/cydium-emulator [--addr ADDR] [--port PORT]"
+      echo "from the repository root, then open http://127.0.0.1:8240/ (or ADDR:PORT)"
+    else
+      echo "Emulator: ${OUT_DIR}/emulator/cydium-emulator [--addr ADDR] [--port PORT],"
+      echo "then open http://127.0.0.1:8240/ (or ADDR:PORT)"
+    fi
   fi
 elif ((FLASH)) && [[ ! -f $OUT_DIR/flash_args ]]; then
   echo "no build output at $OUT_DIR; build it first (drop --no-build)" >&2
@@ -256,9 +352,19 @@ fi
 if ((FLASH)); then
   echo
   echo "Flashing '$TARGET' to $PORT at $BAUD baud"
+  before=default-reset
+  if ((MANUAL_BOOT)); then
+    # The chip is already in download mode, so esptool must not reset it.
+    before=no-reset
+    echo "Put the board in download mode: hold BOOT, press and release RST (EN),"
+    read -r -p "then release BOOT. Press Enter when done (Ctrl+C to cancel). "
+  fi
   # flash_args uses paths relative to the output folder.
   (cd "$OUT_DIR" && "$PYTHON" -m esptool --chip "${IDF_TARGET:-esp32}" -p "$PORT" -b "$BAUD" \
-    --before default-reset --after hard-reset write-flash @flash_args)
+    --before "$before" --after hard-reset write-flash @flash_args)
+  if ((MANUAL_BOOT)); then
+    echo "If the board doesn't start, press RST."
+  fi
 fi
 
 if ((CONSOLE)); then
