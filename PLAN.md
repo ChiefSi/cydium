@@ -1,10 +1,10 @@
 # Project Plan: Multi-Scene Display for the CYD
 
 Status (2026-12-07): the renderer, the scene framework, the menu and settings
-are done, and three scenes run: **Dwarves** (a game), **Colliders** and
-**Space** (simulations). Phase 1 of the roadmap below (shared foundations:
-events, menu paging, sprite pipeline) is in; next is Phase 2, starting with
-Space.
+are done, and four scenes run: **Dwarves** (a game), **Colliders**,
+**Space** and **Aquarium** (simulations). Phase 1 of the roadmap below
+(shared foundations: events, menu paging, sprite pipeline) is in, and Phase
+2 has Space and a first Aquarium; next is the traffic junction.
 
 ## Overview
 
@@ -25,7 +25,7 @@ There are two kinds of scene:
 | Dwarves | game | done: generated levels, autopilot, six skills, lava, cave scenery |
 | Colliders | simulation | done: grab and throw balls; collisions split the slower one |
 | Space | simulation | parallax stars, seven kinds of drifting planet, galaxies and clusters, nine kinds of ship, six events |
-| Aquarium | simulation | to do |
+| Aquarium | simulation | 13 kinds of sea life, kelp, bubbles, food, three events |
 | Traffic junction | simulation | to do |
 | Countryside (isometric) | simulation | to do |
 | Cityscape (isometric) | simulation | to do |
@@ -214,7 +214,7 @@ Games are not required to have events.
 | --- | --- |
 | Colliders | new ball |
 | Space | meteor shower, comet, supernova, hyperspace, planet killer, warp away |
-| Aquarium | feeding, visitor at the glass, plankton bloom, shark pass |
+| Aquarium | feeding, shark pass, plankton bloom |
 | Traffic junction | emergency vehicle (cars pull over), rush hour, breakdown, rain |
 | Countryside | harvest, storm, hot-air balloon, season change |
 | Cityscape | fireworks, power cut, crane construction, parade |
@@ -261,13 +261,31 @@ franchise design) and warp away (an exploration ship or a scrappy freighter,
 original designs in the spirit of well-known sci-fi ships but not copies of
 them, flies in, stops and jumps away).
 
-### Aquarium, Traffic junction (simulations)
+### Aquarium (simulation)
 
-- **Aquarium:** shoaling fish, swaying plants, bubbles, water animated by
-  palette cycling (slow, or in regions: full-screen cycling costs a full
-  redraw per step). A tap drops food.
-- **Traffic junction:** a crossroads with a light cycle, queuing cars and
-  pedestrians. A tap changes a light.
+A tank of still water in dithered depth bands, crossed by faint beams of
+light from the surface, over sand with pebbles and two rocks (all on the
+background layer; no full-screen colour cycling, which would tear). Kelp
+sways, bubbles rise from an air stone, and 11 kinds of sea life (sprites
+by `sims/aquarium/tools/make_fish.py`, all drawn at double size so they
+read on the panel) come and go from the sides, so only 11 to 16 are in
+view at once, and get about in their own ways: tetras in three colours
+school, each colour around its own drifting point (arriving and leaving
+together); clownfish, goldfish and a pufferfish steer between places;
+prawns jet in pulses; seahorses hover by the kelp; a starfish (at most
+one, very slow), a lobster and hermit crabs walk the sand, pausing. A tap drops one of three foods (red flakes,
+green flakes, yellow pellets), which sinks; each kind eats only the foods
+it likes, so they spread out: swimmers catch it on the way down, crawlers
+pick it off the sand. The pufferfish blows up into a spiny ball now and
+then. Events: feeding (all three foods sprinkled along the surface), shark
+pass (a large shark; swimmers keep out of a danger zone ahead of its snout,
+darting up, down or aside, and the pufferfish blows up) and plankton
+bloom (drifting specks some swimmers graze on).
+
+### Traffic junction (simulation)
+
+A crossroads with a light cycle, queuing cars and pedestrians. A tap
+changes a light.
 
 ### Isometric (simulations)
 
@@ -310,7 +328,7 @@ Each step ships on its own.
 1. **Shared foundations** (done): events for simulations (scheduler,
    toasts, Events setting and menu page; Colliders' New ball is the first
    event), menu paging, and the sprite pipeline.
-2. **Simulations:** Space (planets, ships, events), then Aquarium, then
+2. **Simulations:** Space and Aquarium (first versions done), then
    Traffic junction; each with touch, events and tests.
 3. **Clock:** time sync, overlay, day/night tint.
 4. **Isometric:** the `iso` component, then Countryside and Cityscape.

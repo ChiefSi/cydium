@@ -6,6 +6,7 @@
 #include <cinttypes>
 #include <cstdlib>
 
+#include "aquarium.h"
 #include "board.h"
 #include "buildinfo.h"
 #include "colliders.h"
@@ -91,6 +92,7 @@ sim::Manager s_sims(s_surface);
 // The registered simulations, in menu order.
 colliders::Colliders s_colliders;
 space::Space s_space;
+aquarium::Aquarium s_aquarium;
 dwarves::Dwarves s_dwarves;
 
 void select_simulation(int index)
@@ -236,6 +238,7 @@ extern "C" void app_main()
   s_sims.add(s_colliders);  // the order is saved: sim.active indexes it
   s_sims.add(s_space);
   s_sims.add(s_dwarves);
+  s_sims.add(s_aquarium);
   s_dwarves.set_difficulty(
       static_cast<dwarves::Difficulty>(settings::get(settings::Id::kDwarvesLevel)));
   s_dwarves.set_lava(static_cast<dwarves::Amount>(settings::get(settings::Id::kDwarvesLava)));

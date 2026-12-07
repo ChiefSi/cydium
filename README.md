@@ -236,6 +236,17 @@ Simulation page and restored at boot:
   a planet into a cloud of debris) and **Warp away** (an exploration ship
   or a scrappy freighter, both original designs, flies in, stops, then
   jumps away).
+- **Aquarium:** a tank over sand and rocks, with swaying kelp, beams of
+  light from the surface and bubbles from an air stone. Its creatures,
+  drawn at double size, come and go from the sides, so only some are in
+  view at once: schools of tetras in three colours; clownfish, goldfish
+  and a pufferfish (which now and then blows up into a spiny ball);
+  prawns darting and seahorses hovering by the kelp; a slow
+  starfish, a lobster and hermit crabs on the sand. A tap drops red
+  flakes, green flakes or yellow pellets; each creature eats only the
+  kinds it likes. Events: **Feeding** (all three kinds), **Shark pass**
+  (the swimmers keep out of a danger zone ahead of it, and the pufferfish
+  blows up) and **Plankton bloom**.
 - **Dwarves:** small dwarves drop from a hatch and have to reach the door.
   Each level is generated at random, in a cave (a dark, textured rock wall
   behind) of rough dirt floors with
@@ -485,8 +496,8 @@ src/                  the ESP-IDF project (the only thing the build sees)
     settings/         bool/enum settings registry saved in NVS
     sim/              hardware-free: Simulation interface, Manager, Surface,
                       Rng
-    sims/             one component per simulation (colliders, space,
-                      dwarves)
+    sims/             one component per scene (colliders, space, dwarves,
+                      aquarium)
     touch/            bit-banged XPT2046, Kconfig calibration
     ui/               menu overlay (pages, paging, toasts), icon PNG
   tools/              build-time converters: png2rgb565.py (menu icon),
