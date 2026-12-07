@@ -18,7 +18,6 @@ struct PlanStep
   Skill skill;
   int8_t dir;
   int8_t after;   // step that must have worked first, or -1
-  bool each;      // umbrella: every walker at or above row y, anywhere
   bool critical;  // walkers die if it comes too late
   int16_t y;
   int16_t x0;

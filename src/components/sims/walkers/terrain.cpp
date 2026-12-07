@@ -69,6 +69,21 @@ void Terrain::brick(int x0, int x1, int y)
   mark({x0, y, x1 - x0 + 1, 1});
 }
 
+void Terrain::ladder_row(int x, int dir, int y)
+{
+  if (y < 0 || y >= h_)
+    return;
+  uint8_t* row = layer_->row(y);
+  for (int i = 0; i <= 2; ++i)
+  {
+    const int px = x + i * dir;
+    if (px < 0 || px >= w_ || material_of(row[px]) != Material::kAir || (i == 1 && y % 3 != 0))
+      continue;
+    row[px] = static_cast<uint8_t>(pal::kLadderFirst + i);
+  }
+  mark({std::min(x, x + 2 * dir), y, 3, 1});
+}
+
 void Terrain::mark(const gfx::Rect& r)
 {
   const gfx::Rect a = r.intersect({0, 0, w_, h_});

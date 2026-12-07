@@ -181,7 +181,10 @@ Simulation page and restored at boot:
   Each level is generated at random, with walls, gaps, deep drops, metal
   and floors to dig through, and the bar at the bottom gives five skills:
   digger, builder (a staircase), exploder (3 s fuse, also the only way to
-  stop a walker's skill), blocker and umbrella (an add-on for slow falls).
+  stop a walker's skill), blocker and ladder. A walker given the ladder
+  carries a rope coil to the next ledge, however low, and lets a rope
+  ladder down from the edge to the floor below. The ladder stays, and every walker that reaches it
+  climbs down, so one is enough for a deep drop.
   The level banner says how many walkers must be saved out of how many.
   - An autopilot plays by default, like a player working the level out: it
     pauses to look at new obstacles, makes the odd mistake and gets better

@@ -31,19 +31,15 @@ void Autopilot::start(const Level& level, uint32_t seed, int attempt, bool check
 
 bool Autopilot::in_zone(const PlanStep& s, const Walker& w) const
 {
-  if (s.each)
-    return w.y <= s.y + 1;
   return on_row(w, s.y) && w.x >= s.x0 && w.x <= s.x1 && (s.dir == 0 || w.dir == s.dir);
 }
 
 int Autopilot::approach(const PlanStep& s, const Walker& w) const
 {
-  if (s.each)
-    return w.y <= s.y + 1 ? 0 : -1;
   if (!on_row(w, s.y) || (w.state != State::kWalking && w.state != State::kFalling))
     return -1;
-  if (in_zone(s, w))
-    return 0;
+  if (in_zone(s, w))  // a ladder goes to whoever is nearest the edge
+    return s.skill != Skill::kLadder ? 0 : s.dir > 0 ? s.x1 - w.x : w.x - s.x0;
   if (s.dir != 0 && w.dir != s.dir)
     return -1;
   const int d = w.x < s.x0 ? s.x0 - w.x : w.x - s.x1;
@@ -59,8 +55,6 @@ void Autopilot::update_steps(const World& world)
     StepState& st = steps_[i];
     if (st.cooldown > 0)
       --st.cooldown;
-    if (s.each)
-      continue;
     // Done while its effect holds: a blocker in place, or a walker through.
     bool ok = false;
     for (int j = 0; j < world.count() && !ok; ++j)
@@ -78,7 +72,8 @@ void Autopilot::update_steps(const World& world)
       continue;
     const Walker& w = world.walker(st.assigned);
     const bool busy = w.state == State::kDigging || w.state == State::kBuilding ||
-                      w.state == State::kShrugging || w.state == State::kBlocking;
+                      w.state == State::kShrugging || w.state == State::kBlocking ||
+                      w.state == State::kUnrolling || w.state == State::kClimbing || w.rope;
     if (!w.active() || !busy)
     {
       st.assigned = -1;  // didn't work; try again with someone else
@@ -138,7 +133,7 @@ bool Autopilot::choose(const World& world)
         continue;
       bool taken = false;
       for (int k = 0; k < level_->step_count; ++k)
-        taken = taken || steps_[k].assigned == j;
+        taken = taken || (steps_[k].assigned == j && !steps_[k].done);
       const int d = taken ? -1 : approach(s, w);
       if (d >= 0 && d < best_d)
         best = j, best_d = d;
@@ -201,7 +196,7 @@ bool Autopilot::tick(const World& world, int* walker, Skill* skill)
   {
     *walker = target_;
     *skill = skill_;
-    if (step_ >= 0 && !level_->steps[step_].each)
+    if (step_ >= 0)
       steps_[step_].assigned = target_;
     target_ = -1;
     return true;

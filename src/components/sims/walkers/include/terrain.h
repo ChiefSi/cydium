@@ -23,14 +23,17 @@ constexpr int kBrickCount = 8;
 constexpr uint8_t kSolidEnd = 128;    // first index after the destructible range
 constexpr uint8_t kMetalFirst = 128;  // 128..143: metal (indestructible)
 constexpr int kMetalCount = 16;
+constexpr uint8_t kLadderFirst = 144;  // 144..147: rope ladders (climbable)
+constexpr int kLadderCount = 4;
 constexpr uint8_t kSpriteFirst = 160;  // 160..255: foreground colours (air in bg)
 }  // namespace pal
 
 enum class Material : uint8_t
 {
   kAir,
-  kDirt,   // dug, blasted and built
-  kMetal,  // never changes
+  kDirt,    // dug, blasted and built
+  kMetal,   // never changes
+  kLadder,  // a rope ladder: walked through, climbed down; never changes
 };
 
 constexpr Material material_of(uint8_t index)
@@ -38,6 +41,8 @@ constexpr Material material_of(uint8_t index)
   return index >= pal::kDirtFirst && index < pal::kSolidEnd ? Material::kDirt
          : index >= pal::kMetalFirst && index < pal::kMetalFirst + pal::kMetalCount
              ? Material::kMetal
+         : index >= pal::kLadderFirst && index < pal::kLadderFirst + pal::kLadderCount
+             ? Material::kLadder
              : Material::kAir;
 }
 
@@ -68,7 +73,12 @@ class Terrain
   }
   bool solid(int x, int y) const
   {
-    return at(x, y) != Material::kAir;
+    const Material m = at(x, y);
+    return m == Material::kDirt || m == Material::kMetal;
+  }
+  bool ladder(int x, int y) const
+  {
+    return at(x, y) == Material::kLadder;
   }
 
   // Sky colour for row y, which dug and blasted pixels revert to.
@@ -91,6 +101,9 @@ class Terrain
   void blast(int cx, int cy, int r);
   // Puts brick pixels into the air pixels of row y in [x0, x1].
   void brick(int x0, int x1, int y);
+  // Paints row y of a rope ladder into air pixels: rails at x and x + 2 * dir
+  // and a rung between them on every third row.
+  void ladder_row(int x, int dir, int y);
 
   // Area changed since the last call (empty if none); for redrawing.
   gfx::Rect take_changed();

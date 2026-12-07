@@ -17,13 +17,13 @@ constexpr int kTicksPerSecond = 1000 / kTickMs;
 // Walker geometry and physics, in pixels and ticks. A walker's (x, y) is the
 // pixel its feet are in; it stands on (x, y + 1).
 constexpr int kWalkerH = 10;
-constexpr int kStepUp = 4;        // highest step walked up; anything taller turns them
-constexpr int kStepDown = 3;      // deeper drops are falls
-constexpr int kFallSpeed = 3;     // pixels per tick
-constexpr int kFloatSpeed = 1;    // with the umbrella open
-constexpr int kUmbrellaOpen = 8;  // fall distance before the umbrella opens
-constexpr int kSplatFall = 56;    // falls longer than this kill
-constexpr int kBlockReach = 3;    // a blocker turns walkers this close
+constexpr int kStepUp = 4;       // highest step walked up; anything taller turns them
+constexpr int kStepDown = 3;     // deeper drops are falls
+constexpr int kFallSpeed = 3;    // pixels per tick
+constexpr int kSplatFall = 56;   // falls longer than this kill
+constexpr int kUnrollSpeed = 4;  // ladder rows unrolled per tick
+constexpr int kClimbSpeed = 2;   // pixels per tick down a ladder
+constexpr int kBlockReach = 3;   // a blocker turns walkers this close
 constexpr int kDigHalfWidth = 4;
 constexpr int kDigTicks = 2;  // per row
 constexpr int kBuildBricks = 12;
@@ -42,7 +42,7 @@ enum class Skill : uint8_t
   kBuilder,
   kExploder,
   kBlocker,
-  kUmbrella,  // an add-on: combines with any one other skill
+  kLadder,  // carries a rope coil; unrolls a ladder at the next ledge
   kCount,
 };
 constexpr int kSkillCount = static_cast<int>(Skill::kCount);
@@ -56,6 +56,8 @@ enum class State : uint8_t
   kBuilding,
   kShrugging,  // builder out of bricks
   kBlocking,
+  kUnrolling,  // at an edge, letting a rope ladder down
+  kClimbing,   // down a ladder until feet touch a floor
   kSplatting,
   kExiting,
   kDead,
@@ -68,9 +70,10 @@ struct Walker
   int16_t y;
   int8_t dir;  // -1 left, +1 right
   State state;
-  uint8_t hair;  // 0 .. kHairColours - 1
-  bool umbrella;
+  uint8_t hair;       // 0 .. kHairColours - 1
+  bool rope;          // carrying a rope coil, for the next drop
   int16_t fall_from;  // y where the current fall started
+  int16_t ladder_y;   // unrolling: next ladder row to paint
   int16_t fuse;       // ticks until it explodes; -1 if not lit
   uint8_t timer;      // ticks in the current state
   uint8_t bricks;     // bricks laid so far
@@ -200,6 +203,8 @@ class World
   void dig(Walker& w);
   void build(Walker& w);
   void explode(Walker& w);
+  void unroll(Walker& w);
+  void climb(Walker& w);
   bool blocked(const Walker& w, int nx) const;
   void finish(Walker& w, State end);
   void effect(Effect::Kind kind, int x, int y);

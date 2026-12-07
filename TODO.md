@@ -37,6 +37,8 @@ isn't timing-accurate.
       within 12 px).
 - [ ] Walkers: the 10 px sprites are readable on the panel.
 - [ ] Heap in the serial log while Walkers runs.
+- [ ] Walkers ladder: the rope coil on a carrier's back, the ladder
+      unrolling and walkers climbing down are readable on the panel.
 
 ## Check in a browser
 
@@ -51,6 +53,8 @@ isn't timing-accurate.
 - [ ] Walkers level ends: early as soon as the target can't be reached;
       after 60 s without progress once all are out; and after 8 minutes.
 - [ ] Walkers art and palette (original sprites; blue clothes, random hair).
+- [ ] Walkers ladder tuning: unrolls 4 rows and is climbed 2 px per tick;
+      a carrier lets it down at the first ledge it walks off, however low.
 - [ ] The Walkers Difficulty default (Medium) is hard-coded in
       `settings.cpp`; other setting defaults come from Kconfig.
 

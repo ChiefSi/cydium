@@ -90,6 +90,12 @@ void World::update(Walker& w)
     case State::kBuilding:
       build(w);
       break;
+    case State::kUnrolling:
+      unroll(w);
+      break;
+    case State::kClimbing:
+      climb(w);
+      break;
     case State::kShrugging:
       if (w.timer >= kShrugTicks)
         w.state = State::kWalking, w.timer = 0;
@@ -116,8 +122,7 @@ void World::update(Walker& w)
 
 void World::fall(Walker& w)
 {
-  const int speed = w.umbrella && w.y - w.fall_from >= kUmbrellaOpen ? kFloatSpeed : kFallSpeed;
-  for (int i = 0; i < speed; ++i)
+  for (int i = 0; i < kFallSpeed; ++i)
   {
     if (w.y >= terrain_->height() + kWalkerH)  // out of the bottom
     {
@@ -125,10 +130,16 @@ void World::fall(Walker& w)
       effect(Effect::Kind::kLost, w.x, terrain_->height() - 1);
       return;
     }
+    if (terrain_->ladder(w.x, w.y + 1))  // grabs a ladder on the way past
+    {
+      w.state = State::kClimbing;
+      w.timer = 0;
+      return;
+    }
     if (terrain_->solid(w.x, w.y + 1))
     {
       w.timer = 0;
-      if (!w.umbrella && w.y - w.fall_from > kSplatFall)
+      if (w.y - w.fall_from > kSplatFall)
       {
         w.state = State::kSplatting;
         effect(Effect::Kind::kSplat, w.x, w.y);
@@ -186,12 +197,26 @@ void World::walk(Walker& w)
   w.x = static_cast<int16_t>(nx);
   if (terrain_->solid(w.x, w.y + 1))
     return;
+  if (terrain_->ladder(w.x, w.y + 1))
+  {
+    w.state = State::kClimbing;
+    w.timer = 0;
+    return;
+  }
   for (int s = 1; s <= kStepDown; ++s)
     if (terrain_->solid(w.x, w.y + 1 + s))
     {
       w.y = static_cast<int16_t>(w.y + s);
       return;
     }
+  if (w.rope)  // a ledge, however low: let the ladder down from here
+  {
+    w.rope = false;
+    w.state = State::kUnrolling;
+    w.ladder_y = static_cast<int16_t>(w.y + 1);
+    w.timer = 0;
+    return;
+  }
   w.state = State::kFalling;
   w.fall_from = w.y;
   w.timer = 0;
@@ -250,6 +275,43 @@ void World::build(Walker& w)
   w.y = static_cast<int16_t>(ny);
 }
 
+void World::unroll(Walker& w)
+{
+  for (int i = 0; i < kUnrollSpeed; ++i)
+  {
+    // Down to the first floor under the rail, or out of the bottom.
+    if (w.ladder_y >= terrain_->height() || terrain_->solid(w.x, w.ladder_y))
+    {
+      w.state = State::kClimbing;
+      w.timer = 0;
+      return;
+    }
+    terrain_->ladder_row(w.x, w.dir, w.ladder_y);
+    ++w.ladder_y;
+  }
+}
+
+void World::climb(Walker& w)
+{
+  for (int i = 0; i < kClimbSpeed; ++i)
+  {
+    if (terrain_->solid(w.x, w.y + 1))
+    {
+      w.state = State::kWalking;
+      w.timer = 0;
+      return;
+    }
+    if (!terrain_->ladder(w.x, w.y + 1))  // the end of a ladder that found no floor
+    {
+      w.state = State::kFalling;
+      w.fall_from = w.y;
+      w.timer = 0;
+      return;
+    }
+    ++w.y;
+  }
+}
+
 void World::explode(Walker& w)
 {
   terrain_->blast(w.x, w.y - kWalkerH / 2, kBlastRadius);
@@ -267,8 +329,8 @@ bool World::can_assign(int i, Skill s) const
     return false;
   switch (s)
   {
-    case Skill::kUmbrella:
-      return !w.umbrella;
+    case Skill::kLadder:
+      return w.state == State::kWalking && w.fuse < 0 && !w.rope;
     case Skill::kExploder:
       return w.fuse < 0;
     default:  // one skill at a time, given while walking
@@ -299,8 +361,8 @@ bool World::assign(int i, Skill s)
     case Skill::kExploder:
       w.fuse = kFuseTicks;
       return true;
-    case Skill::kUmbrella:
-      w.umbrella = true;
+    case Skill::kLadder:
+      w.rope = true;  // keeps walking
       return true;
     default:
       return false;

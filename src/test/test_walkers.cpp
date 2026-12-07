@@ -101,7 +101,7 @@ void test_steps_up_small_ledges()
   TEST_ASSERT_EQUAL(1, f.w().dir);
 }
 
-void test_falls_splat_and_umbrella()
+void test_falls_and_splat()
 {
   Fixture safe;
   safe.fill(0, kFloor, kW, 20, Material::kDirt);
@@ -115,14 +115,85 @@ void test_falls_splat_and_umbrella()
   high.run(60);
   TEST_ASSERT_EQUAL(State::kDead, high.w().state);
   TEST_ASSERT_EQUAL(1, high.world.lost());
+}
 
-  Fixture floaty;
-  floaty.fill(0, kFloor, kW, 20, Material::kDirt);
-  floaty.start(100, kFloor - 80, 1);
-  floaty.world.tick();
-  TEST_ASSERT_TRUE(floaty.world.assign(0, Skill::kUmbrella));
-  floaty.run(120);
-  TEST_ASSERT_EQUAL(State::kWalking, floaty.w().state);
+// A ledge ending at x = 120 over a 64 px drop (a splat without a ladder).
+constexpr int kLedgeEnd = 120;
+constexpr int kLower = kFloor + 64;  // inside the kH play area
+
+void ledge(Fixture& f)
+{
+  f.fill(0, kFloor, kLedgeEnd, 12, Material::kDirt);
+  f.fill(0, kLower, kW, 12, Material::kDirt);
+}
+
+void test_ladder_takes_everyone_down()
+{
+  Fixture f;
+  ledge(f);
+  f.start(100, kFloor - 1, 1, 3, 15);
+  f.world.tick();
+  TEST_ASSERT_TRUE(f.world.assign(0, Skill::kLadder));
+  TEST_ASSERT_EQUAL(State::kWalking, f.w().state);  // carries it to the edge
+  f.run(40);                                        // 20 ticks to the edge, 16 to unroll 64 rows
+  // Unrolled from the first open column down to the lower floor.
+  TEST_ASSERT_TRUE(f.terrain.ladder(kLedgeEnd, kFloor));
+  TEST_ASSERT_TRUE(f.terrain.ladder(kLedgeEnd, kLower - 1));
+  TEST_ASSERT_TRUE(f.terrain.ladder(kLedgeEnd + 2, kLower - 1));
+  TEST_ASSERT_FALSE(f.terrain.solid(kLedgeEnd, kFloor + 40));  // walked through
+  f.run(200);
+  TEST_ASSERT_EQUAL(3, f.world.count());
+  TEST_ASSERT_EQUAL(0, f.world.lost());
+  for (int i = 0; i < 3; ++i)
+  {
+    TEST_ASSERT_EQUAL(State::kWalking, f.w(i).state);
+    TEST_ASSERT_EQUAL(kLower - 1, f.w(i).y);
+    TEST_ASSERT_FALSE(f.w(i).rope);
+  }
+}
+
+void test_ladder_at_the_first_ledge()
+{
+  Fixture f;
+  f.fill(0, kFloor, 110, 12, Material::kDirt);
+  f.fill(110, kFloor + 4, kLedgeEnd - 110, 12, Material::kDirt);  // a 4 px ledge first
+  f.fill(0, kLower, kW, 12, Material::kDirt);
+  f.start(100, kFloor - 1, 1);
+  f.world.tick();
+  TEST_ASSERT_TRUE(f.world.assign(0, Skill::kLadder));
+  f.run(15);  // a short ladder down the small ledge
+  TEST_ASSERT_TRUE(f.terrain.ladder(110, kFloor));
+  TEST_ASSERT_TRUE(f.terrain.ladder(110, kFloor + 3));
+  TEST_ASSERT_TRUE(f.terrain.solid(110, kFloor + 4));
+  TEST_ASSERT_FALSE(f.w().rope);
+  TEST_ASSERT_EQUAL(kFloor + 3, f.w().y);
+  f.run(200);  // no coil left for the deep drop after it
+  TEST_ASSERT_FALSE(f.terrain.ladder(kLedgeEnd, kFloor + 4));
+  TEST_ASSERT_EQUAL(State::kDead, f.w().state);
+}
+
+void test_falling_walker_grabs_a_ladder()
+{
+  Fixture f;
+  f.fill(0, kLower, kW, 12, Material::kDirt);
+  for (int y = 40; y < kLower; ++y)
+    f.terrain.ladder_row(100, 1, y);
+  f.start(100, 20, 1);  // drops 20 px onto it, then climbs the rest
+  f.run(200);
+  TEST_ASSERT_EQUAL(State::kWalking, f.w().state);
+  TEST_ASSERT_EQUAL(0, f.world.lost());
+}
+
+void test_ladder_without_a_floor()
+{
+  Fixture f;
+  f.fill(0, kFloor, kLedgeEnd, 12, Material::kDirt);  // nothing below
+  f.start(100, kFloor - 1, 1);
+  f.world.tick();
+  TEST_ASSERT_TRUE(f.world.assign(0, Skill::kLadder));
+  f.run(200);
+  TEST_ASSERT_TRUE(f.terrain.ladder(kLedgeEnd, kH - 1));  // down to the bottom
+  TEST_ASSERT_EQUAL(State::kDead, f.w().state);           // and off its end
 }
 
 void test_falling_out_of_the_bottom_kills()
@@ -224,16 +295,16 @@ void test_skill_rules_and_counts()
   f.fill(0, kFloor, kW, 30, Material::kDirt);
   f.start(100, kFloor - 1, 1);
   LevelParams p = f.world.params();
-  p.skills = {1, 0, 1, 0, 2};  // digger, builder, exploder, blocker, umbrella
+  p.skills = {1, 0, 1, 0, 2};  // digger, builder, exploder, blocker, ladder
   f.world.start(f.terrain, p, 1);
   f.world.tick();
   TEST_ASSERT_FALSE(f.world.can_assign(0, Skill::kBuilder));  // none left
-  TEST_ASSERT_TRUE(f.world.assign(0, Skill::kDigger));
+  TEST_ASSERT_TRUE(f.world.assign(0, Skill::kLadder));
+  TEST_ASSERT_FALSE(f.world.can_assign(0, Skill::kLadder));  // one coil at a time
+  TEST_ASSERT_EQUAL(1, f.world.skills_left(Skill::kLadder));
+  TEST_ASSERT_TRUE(f.world.assign(0, Skill::kDigger));  // carrying doesn't stop a skill
   TEST_ASSERT_EQUAL(0, f.world.skills_left(Skill::kDigger));
-  TEST_ASSERT_FALSE(f.world.can_assign(0, Skill::kBlocker));   // busy digging
-  TEST_ASSERT_TRUE(f.world.assign(0, Skill::kUmbrella));       // add-on
-  TEST_ASSERT_FALSE(f.world.can_assign(0, Skill::kUmbrella));  // only once
-  TEST_ASSERT_EQUAL(1, f.world.skills_left(Skill::kUmbrella));
+  TEST_ASSERT_FALSE(f.world.can_assign(0, Skill::kBlocker));  // busy digging
 }
 
 void test_goal_saves()
@@ -295,7 +366,11 @@ void run_walkers_tests()
 {
   RUN_TEST(test_walks_and_turns_at_walls);
   RUN_TEST(test_steps_up_small_ledges);
-  RUN_TEST(test_falls_splat_and_umbrella);
+  RUN_TEST(test_falls_and_splat);
+  RUN_TEST(test_ladder_takes_everyone_down);
+  RUN_TEST(test_ladder_at_the_first_ledge);
+  RUN_TEST(test_falling_walker_grabs_a_ladder);
+  RUN_TEST(test_ladder_without_a_floor);
   RUN_TEST(test_falling_out_of_the_bottom_kills);
   RUN_TEST(test_digger);
   RUN_TEST(test_builder_climbs_a_wall);

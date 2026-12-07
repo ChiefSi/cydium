@@ -11,7 +11,7 @@ namespace
 {
 
 // Walker frames, facing right, 8 x 10. H hair, S skin, B clothes, D dark
-// clothes, G tool grey.
+// clothes, G tool grey, R rope, r dark rope.
 const char* const kWalk[4][kSpriteH] = {
     {"...HHH..", "..HHHHH.", "...HSS..", "....SS..", "...BBB..", "...BBBS.", "...BBB..", "...DDD..",
      "..D..D..", ".D....D."},
@@ -22,8 +22,13 @@ const char* const kWalk[4][kSpriteH] = {
     {"...HHH..", "..HHHHH.", "...HSS..", "....SS..", "...BBB..", "...BBB..", "...BBBS.", "...DDD..",
      "....D...", "....D..."},
 };
-const char* const kFall[kSpriteH] = {"..S...S.", "..SHHHS.", "..HHHHH.", "...HSS..", "....SS..",
-                                     "...BBB..", "...BBB..", "...DDD..", "...D.D..", "..D...D."};
+// Climbing down a ladder, hand over hand.
+const char* const kClimb[2][kSpriteH] = {
+    {"..S.....", "..SHHH..", "..HHHHH.", "...HSS..", "...BBB..", "...BBBS.", "...BBB..", "...DDD..",
+     "...D.D..", "....D.D."},
+    {"......S.", "...HHHS.", "..HHHHH.", "...HSS..", "...BBB..", "..SBBB..", "...BBB..", "...DDD..",
+     "...D.D..", "..D.D..."},
+};
 const char* const kDig[2][kSpriteH] = {
     {"........", "...HHH..", "..HHHHH.", "...HSS..", "...BBBS.", "..BBBB.S", "..BBBB.G", "...DDD.G",
      "...D.D.G", "...D.D.G"},
@@ -48,7 +53,8 @@ const char* const kSplat[3][kSpriteH] = {
     {"........", "........", "........", "........", "........", "........", "........", "........",
      ".H.HHH.H", "BDBDBDBD"},
 };
-const char* const kUmbrella[5] = {"..RRRRR..", ".RWRWRWR.", "RRRRRRRRR", "....G....", "....G...."};
+// The rope coil a ladder carrier wears on its back, 4 x 4.
+const char* const kCoil[4] = {".RR.", "RrrR", "RrrR", ".RR."};
 
 // Skill icons, 16 x 16. b brown, g grey, k black, r red, w white, y yellow,
 // u blue, n green, s skin.
@@ -73,11 +79,11 @@ const char* const kIcons[kSkillCount][kIconSize] = {
      ".......ss.......", "suuuuuuuuuuuuuus", ".....uuuuuu.....", ".....uuuuuu.....",
      ".....uuuuuu.....", ".....kkkkkk.....", ".....kk..kk.....", "....kk....kk....",
      "....kk....kk....", "................", "rrrrrrrrrrrrrrrr", "................"},
-    // Umbrella.
-    {"................", ".....rrrrrr.....", "...rrwwrrwwrr...", "..rrrwwrrwwrrr..",
-     ".rrrrwwrrwwrrrr.", "rrrrrwwrrwwrrrrr", "rr..r..rr..r..rr", ".......gg.......",
-     ".......gg.......", ".......gg.......", ".......gg.......", ".......gg.......",
-     ".......gg.......", "....gg.gg.......", ".....ggg........", "................"},
+    // Ladder: a rope coil with its ladder hanging down.
+    {"................", "...yyyy.........", ".yybbbbyy.......", "yb.yyyy.by......",
+     "yby....yby..b..b", "yby.yy.yby..bbbb", "yby....yby..b..b", "yb.yyyy.by..b..b",
+     ".yybbbbyy...bbbb", "...yyyyb....b..b", "........bb..b..b", "..........bbbbbb",
+     "............b..b", "............b..b", "............bbbb", "............b..b"},
 };
 
 // The hatch, 28 x 12: a wooden box with trapdoors underneath.
@@ -116,9 +122,9 @@ uint8_t walker_index(char ch, uint8_t hair)
     case 'g':
       return ix::kHandle;
     case 'R':
-      return ix::kUmbrellaRed;
-    case 'W':
-      return ix::kUmbrellaWhite;
+      return ix::kRope;
+    case 'r':
+      return ix::kRopeDark;
     default:
       return 0;
   }
@@ -192,6 +198,9 @@ void setup_palette(gfx::Palette& p)
   rgb(p, pal::kMetalFirst + 2, 236, 236, 244);  // rivet
   rgb(p, pal::kMetalFirst + 4, 134, 140, 156);  // face
   rgb(p, pal::kMetalFirst + 5, 124, 130, 146);
+  rgb(p, pal::kLadderFirst + 0, 214, 172, 104);  // near rail
+  rgb(p, pal::kLadderFirst + 1, 176, 132, 76);   // rung
+  rgb(p, pal::kLadderFirst + 2, 150, 108, 60);   // far rail
 
   rgb(p, ix::kHatchDark, 96, 60, 28);
   rgb(p, ix::kHatchLight, 150, 100, 52);
@@ -223,8 +232,8 @@ void setup_palette(gfx::Palette& p)
   rgb(p, ix::kSkin + 1, 204, 144, 112);
   rgb(p, ix::kClothes, 64, 96, 228);
   rgb(p, ix::kClothesDark, 34, 52, 146);
-  rgb(p, ix::kUmbrellaRed, 226, 50, 56);
-  rgb(p, ix::kUmbrellaWhite, 244, 244, 244);
+  rgb(p, ix::kRope, 222, 180, 110);
+  rgb(p, ix::kRopeDark, 150, 108, 60);
   rgb(p, ix::kHandle, 140, 140, 150);
   rgb(p, ix::kText, 244, 244, 250);
   rgb(p, ix::kPanel, 14, 14, 24);
@@ -247,7 +256,13 @@ gfx::Rect draw_walker(gfx::Canvas& c, const Walker& w, uint32_t tick)
   switch (w.state)
   {
     case State::kFalling:
-      frame = w.umbrella && w.y - w.fall_from >= kUmbrellaOpen ? kFall : kWalk[1];
+      frame = kWalk[1];
+      break;
+    case State::kUnrolling:
+      frame = kBuild[(tick / 2) & 1];
+      break;
+    case State::kClimbing:
+      frame = kClimb[(w.y / 4) & 1];
       break;
     case State::kDigging:
       frame = kDig[(tick / 2) & 1];
@@ -271,6 +286,9 @@ gfx::Rect draw_walker(gfx::Canvas& c, const Walker& w, uint32_t tick)
   const int x0 = w.x - kSpriteW / 2;
   const int y0 = w.y - kSpriteH + 1;
   const bool flip = w.dir < 0;
+  if (w.rope && !w.doomed())  // the coil on its back, behind the body
+    draw_art(c, kCoil, 4, 4, flip ? x0 + 4 : x0, y0 + 4, false,
+             [&](char ch) { return walker_index(ch, w.hair); });
   if (w.state == State::kExiting)  // sinks into the doorway
   {
     const int rows = kSpriteH - std::min(kSpriteH, static_cast<int>(w.timer));
@@ -283,12 +301,6 @@ gfx::Rect draw_walker(gfx::Canvas& c, const Walker& w, uint32_t tick)
              [&](char ch) { return walker_index(ch, w.hair); });
   }
   gfx::Rect r{x0, y0, kSpriteW, kSpriteH};
-  if (w.state == State::kFalling && w.umbrella && w.y - w.fall_from >= kUmbrellaOpen)
-  {
-    draw_art(c, kUmbrella, 9, 5, w.x - 4, y0 - 5, false,
-             [&](char ch) { return walker_index(ch, w.hair); });
-    r = {x0 - 1, y0 - 5, kSpriteW + 2, kSpriteH + 5};
-  }
   if (w.fuse > 0 && !w.doomed())
   {
     const char digit[2] = {static_cast<char>('1' + (w.fuse - 1) / kTicksPerSecond), 0};

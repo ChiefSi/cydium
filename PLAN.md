@@ -22,7 +22,7 @@ plan so far:
   the mouse as touch (`components/emulator`).
 - **Walkers:** levels are generated as a stack of floors, each with a
   challenge that has a known fix (dig, build over a wall or across a gap,
-  umbrellas for a deep drop, block then dig at an abyss), and checked by
+  a ladder down a deep drop, block then dig at an abyss), and checked by
   playing them with the autopilot before they are shown. Skill counts come
   from the plan plus the Difficulty setting. An autopilot plays unless the
   user has touched the screen in the last 20 s. No events yet (Phase 5).

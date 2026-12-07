@@ -18,7 +18,7 @@ constexpr int kFirstFloor = 40;   // surface row of the top floor
 constexpr int kHatchBottom = 22;  // walkers appear here and drop to the floor
 constexpr int kSafeMin = 42;      // floor-to-floor spacing walkers survive
 constexpr int kSafeMax = 50;
-constexpr int kDeepMin = 64;  // spacing that needs umbrellas
+constexpr int kDeepMin = 64;  // spacing that needs a ladder
 constexpr int kDeepMax = 76;
 constexpr int kMaxFloors = 5;
 constexpr int kLipHeight = 8;  // wall at the edge of an abyss; turns walkers
@@ -29,7 +29,7 @@ enum class Link : uint8_t
 {
   kOpen,      // an open end; a safe drop to the next floor
   kDig,       // closed floor; dig through it
-  kUmbrella,  // an open end; a drop that kills without an umbrella
+  kLadder,    // an open end; a drop that kills without a ladder
   kBlockDig,  // an open end over the abyss; block it, then dig
   kLast,      // the goal floor
 };
@@ -206,7 +206,6 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
   int entry = level.hatch_x;
   int y = kFirstFloor;
   int blockers = 0;
-  bool umbrellas = false;
 
   for (int n = 0;; ++n)
   {
@@ -296,7 +295,7 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
     }
 
     const int spacing =
-        f.link == Link::kUmbrella ? rng.range(kDeepMin, kDeepMax) : rng.range(kSafeMin, kSafeMax);
+        f.link == Link::kLadder ? rng.range(kDeepMin, kDeepMax) : rng.range(kSafeMin, kSafeMax);
     const int next_y = y + spacing;
 
     if (f.link == Link::kDig)
@@ -371,7 +370,13 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
         const int dhi = dir > 0 ? bx - 18 : f.hi - 18;
         if (dhi < dlo)
           return false;
-        const int c = rng.range(dlo, dhi);
+        // Away from where walkers land, as for a dig floor: walkers arriving
+        // over the hole would fall through it, two floors at once.
+        int c = rng.range(dlo, dhi);
+        for (int tries = 0; std::abs(c - entry) < 30 && tries < 8; ++tries)
+          c = rng.range(dlo, dhi);
+        if (std::abs(c - entry) < 30)
+          return false;
         if (b.dig(f, c, next_y, block_step) < 0)
           return false;
         level.challenges--;  // block-and-dig counts once
@@ -383,23 +388,30 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
       }
       else
       {
-        if (rng.chance(40) && b.wall(f, end, -1) < -1)
-          return false;
-        if (f.link == Link::kUmbrella)
+        int wall_step = -1;
+        if (rng.chance(40))
         {
+          wall_step = b.wall(f, end, -1);
+          if (wall_step < -1)
+            return false;
+        }
+        if (f.link == Link::kLadder)
+        {
+          // The walker in front carries the coil to the edge (the only deep
+          // drop on this floor), once past any wall, and the ladder it lets
+          // down at `end` takes everyone to the next floor.
           PlanStep s{};
-          s.skill = Skill::kUmbrella;
-          s.each = true;
+          s.skill = Skill::kLadder;
+          s.dir = static_cast<int8_t>(dir);
+          s.after = static_cast<int8_t>(wall_step);
           s.critical = true;
-          s.after = -1;
           s.y = static_cast<int16_t>(f.y - 1);
-          s.x0 = 0;
-          s.x1 = static_cast<int16_t>(w - 1);
+          s.x0 = static_cast<int16_t>(dir > 0 ? f.lo : end + 4);
+          s.x1 = static_cast<int16_t>(dir > 0 ? end - 4 : f.hi - 1);
+          s.success = {end - 8, next_y - 6, 17, 6};
           if (!b.add(s))
             return false;
-          if (!umbrellas)
-            ++level.challenges;
-          umbrellas = true;
+          ++level.challenges;
         }
         entry = end;
       }
@@ -419,14 +431,8 @@ bool generate(uint32_t seed, Terrain& terrain, const gfx::Rect& avoid, Level* ou
   p.goal = {level.goal_x - 2, level.goal_y - 2, 5, 3};
   p.skills.fill(0);
   for (int i = 0; i < level.step_count; ++i)
-  {
-    const PlanStep& s = level.steps[i];
-    if (!s.each)
-      ++p.skills[static_cast<int>(s.skill)];
-  }
+    ++p.skills[static_cast<int>(level.steps[i].skill)];
   p.skills[static_cast<int>(Skill::kExploder)] += blockers;  // to free them at the end
-  if (umbrellas)
-    p.skills[static_cast<int>(Skill::kUmbrella)] = p.total;
   return level.challenges >= (h > 240 ? 3 : 2);
 }
 
