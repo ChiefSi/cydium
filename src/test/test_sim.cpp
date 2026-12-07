@@ -220,7 +220,7 @@ void exercise(sim::Simulation& sim)
 void test_colliders_runs()
 {
   colliders::Colliders c;
-  TEST_ASSERT_EQUAL(1, c.action_count());  // New ball
+  TEST_ASSERT_EQUAL(0, c.action_count());  // its New ball is on screen
   exercise(c);
 }
 
@@ -242,9 +242,13 @@ void test_colliders_grab_by_touch()
   m.step(33);
   m.touch(sim::Touch::kUp, 120, 160);
   TEST_ASSERT_EQUAL(-1, c.field().held());
+  // The + button adds a ball, and doesn't grab one.
   const int before = c.field().alive();
-  m.action(0);  // New ball
+  const gfx::Rect& b = c.button();
+  TEST_ASSERT_TRUE(b.w > 0 && b.right() <= 240 && b.bottom() <= 320);
+  m.tap(b.x + b.w / 2, b.y + b.h / 2);
   TEST_ASSERT_EQUAL(before + 1, c.field().alive());
+  TEST_ASSERT_EQUAL(-1, c.field().held());
 }
 
 void test_space_runs()

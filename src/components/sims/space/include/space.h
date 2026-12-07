@@ -19,7 +19,7 @@ class Space : public sim::Simulation
   }
   const char* description() const override
   {
-    return "Drifting stars; tap for warp";
+    return "Drift in space";
   }
 
   bool begin(sim::Context& ctx) override;
