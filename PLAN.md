@@ -21,8 +21,10 @@ plan so far:
   image for IDF's `linux` target, with the screen on a local web page and
   the mouse as touch (`components/emulator`).
 - **Walkers:** levels are generated as a stack of floors, each with a
-  challenge that has a known fix (dig, build over a wall or across a gap,
-  a ladder down a deep drop, block then dig at an abyss), and checked by
+  challenge that has a known fix (dig, build over a stalagmite or granite
+  block or across a gap or lava pit, bash through a column up to the floor
+  above, a ladder down a
+  deep drop, wall off an abyss or lavafall then dig), and checked by
   playing them with the autopilot before they are shown. Skill counts come
   from the plan plus the Difficulty setting. An autopilot plays unless the
   user has touched the screen in the last 20 s. No events yet (Phase 5).

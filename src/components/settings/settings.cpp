@@ -15,6 +15,7 @@ constexpr const char* kNamespace = "cydium";
 
 constexpr const char* kOrientationOptions[] = {"Portrait", "Landscape"};
 constexpr const char* kDifficultyOptions[] = {"Easy", "Medium", "Hard"};
+constexpr const char* kAmountOptions[] = {"None", "Few", "Normal", "Many"};
 constexpr const char* kCornerOptions[] = {"Top left", "Top right", "Bottom left", "Bottom right"};
 
 #ifdef CONFIG_CYD_LCD_INVERT_DEFAULT
@@ -49,6 +50,8 @@ constexpr Info kInfo[kCount] = {
     // simulations falls back to the first one.
     {"sim.active", nullptr, "Simulation", Type::kEnum, nullptr, 255, 0},
     {"walk.level", "Walkers", "Difficulty", Type::kEnum, kDifficultyOptions, 3, kMedium},
+    {"walk.lava", "Walkers", "Lava", Type::kSlider, kAmountOptions, 4, kNormal},
+    {"walk.walls", "Walkers", "Walls", Type::kSlider, kAmountOptions, 4, kNormal},
 };
 
 uint8_t s_values[kCount] = {};

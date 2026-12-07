@@ -49,6 +49,9 @@ constexpr uint8_t kFlame = 190;  // 190..191
 }  // namespace ix
 
 void setup_palette(gfx::Palette& p);
+// Sets the lava colours for animation step `phase`; the lava areas must then
+// be redrawn.
+void cycle_lava(gfx::Palette& p, int phase);
 
 constexpr int kSpriteW = 8;
 constexpr int kSpriteH = 10;

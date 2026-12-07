@@ -41,6 +41,15 @@ isn't timing-accurate.
 - [ ] Heap in the serial log while Walkers runs.
 - [ ] Walkers ladder: the rope coil on a carrier's back, the ladder
       unrolling and walkers climbing down are readable on the panel.
+- [ ] Walkers scenery: stalagmites, columns, granite (boulders, outcrops,
+      floors), rough floors (0-2 px) and stalactites look natural on the
+      panel.
+- [ ] Menu: the Walkers Lava and Walls sliders are easy to set by touch.
+- [ ] Menu: Next level skips at once (the pause while it checks a level).
+- [ ] Walkers backdrop: the cave texture is subtle and doesn't hide walkers.
+- [ ] Walkers obstacles: basher and wall builder sprites and icons, lava
+      colour cycling (only the lava areas are redrawn) and its frame-rate
+      cost, burning walkers and their ash, on the panel.
 
 ## Check in a browser
 
@@ -58,6 +67,11 @@ isn't timing-accurate.
 - [x] Walkers ladder tuning: unrolls 4 rows and is climbed 2 px per tick;
       a carrier lets it down at the first ledge it walks off, however low.
       Accepted after trying it in the emulator on 2026-12-07.
+- [ ] Walkers obstacles: about 60% of floors get an obstacle (two on
+      floors with 150 px to spare); a third are bash columns up to the
+      floor above, a third lava pits (only where walkers never turn back); 45% of
+      wall-then-dig hazards are lavafalls. Exploders are no longer in any
+      plan, only spares.
 - [ ] The Walkers Difficulty default (Medium) is hard-coded in
       `settings.cpp`; other setting defaults come from Kconfig.
 

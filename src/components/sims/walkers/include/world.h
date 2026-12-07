@@ -23,7 +23,10 @@ constexpr int kFallSpeed = 3;    // pixels per tick
 constexpr int kSplatFall = 56;   // falls longer than this kill
 constexpr int kUnrollSpeed = 4;  // ladder rows unrolled per tick
 constexpr int kClimbSpeed = 2;   // pixels per tick down a ladder
-constexpr int kBlockReach = 3;   // a blocker turns walkers this close
+constexpr int kBashReach = 4;    // a basher clears this far ahead of itself
+constexpr int kBashTicks = 2;    // per pixel of tunnel
+constexpr int kWallWidth = 3;    // a wall builder's wall, kWalkerH high
+constexpr int kBurnTicks = 30;
 constexpr int kDigHalfWidth = 4;
 constexpr int kDigTicks = 2;  // per row
 constexpr int kBuildBricks = 12;
@@ -40,8 +43,9 @@ enum class Skill : uint8_t
 {
   kDigger,
   kBuilder,
+  kBasher,  // tunnels straight ahead through dirt
   kExploder,
-  kBlocker,
+  kWaller,  // builds a wall as high as itself, then turns back
   kLadder,  // carries a rope coil; unrolls a ladder at the next ledge
   kCount,
 };
@@ -55,10 +59,12 @@ enum class State : uint8_t
   kDigging,
   kBuilding,
   kShrugging,  // builder out of bricks
-  kBlocking,
+  kBashing,
+  kWalling,
   kUnrolling,  // at an edge, letting a rope ladder down
   kClimbing,   // down a ladder until feet touch a floor
   kSplatting,
+  kBurning,  // touched lava: burns, collapses into ash
   kExiting,
   kDead,
   kSaved,
@@ -84,7 +90,8 @@ struct Walker
   }
   bool doomed() const  // dying or leaving; takes no skills
   {
-    return !active() || state == State::kSplatting || state == State::kExiting;
+    return !active() || state == State::kSplatting || state == State::kBurning ||
+           state == State::kExiting;
   }
 };
 
@@ -97,6 +104,7 @@ struct Effect
     kSplat,
     kSaved,
     kLost,  // fell out of the bottom
+    kBurn,  // caught fire in lava
   };
   Kind kind;
   int16_t x;
@@ -164,6 +172,10 @@ class World
   {
     return lost_;
   }
+  int assigned() const  // skills given so far
+  {
+    return assigned_;
+  }
   int active() const
   {
     return count_ - saved_ - lost_;
@@ -194,6 +206,10 @@ class World
   {
     return *terrain_;
   }
+  const Terrain& terrain() const
+  {
+    return *terrain_;
+  }
 
  private:
   void spawn();
@@ -203,9 +219,11 @@ class World
   void dig(Walker& w);
   void build(Walker& w);
   void explode(Walker& w);
+  void bash(Walker& w);
+  void build_wall(Walker& w);
+  bool in_lava(const Walker& w) const;
   void unroll(Walker& w);
   void climb(Walker& w);
-  bool blocked(const Walker& w, int nx) const;
   void finish(Walker& w, State end);
   void effect(Effect::Kind kind, int x, int y);
 
@@ -219,6 +237,7 @@ class World
   int count_ = 0;
   int saved_ = 0;
   int lost_ = 0;
+  int assigned_ = 0;
   uint32_t ticks_ = 0;
 };
 

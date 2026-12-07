@@ -11,9 +11,10 @@ constexpr int kApproach = 48;  // start aiming at walkers this close to a zone
 constexpr int kMaxHover = 6 * kTicksPerSecond;
 constexpr int kMaxTicks = 8 * 60 * kTicksPerSecond;  // verify(): give up after
 
+// On the floor whose walking row is y, allowing for its 0-2 px roughness.
 bool on_row(const Walker& w, int y)
 {
-  return std::abs(w.y - y) <= 1;
+  return std::abs(w.y - y) <= 3;
 }
 
 }  // namespace
@@ -38,13 +39,18 @@ int Autopilot::approach(const PlanStep& s, const Walker& w) const
 {
   if (!on_row(w, s.y) || (w.state != State::kWalking && w.state != State::kFalling))
     return -1;
-  if (in_zone(s, w))  // a ladder goes to whoever is nearest the edge
-    return s.skill != Skill::kLadder ? 0 : s.dir > 0 ? s.x1 - w.x : w.x - s.x0;
+  // A ladder goes to whoever is nearest the edge (the zone's far end), in the
+  // zone or coming up to it; other skills to whoever is nearest the zone.
+  const int to_edge = s.dir > 0 ? s.x1 - w.x : w.x - s.x0;
+  if (in_zone(s, w))
+    return s.skill == Skill::kLadder ? to_edge : 0;
   if (s.dir != 0 && w.dir != s.dir)
     return -1;
   const int d = w.x < s.x0 ? s.x0 - w.x : w.x - s.x1;
   const bool towards = w.x < s.x0 ? w.dir > 0 : w.dir < 0;
-  return towards && d <= kApproach ? d : -1;
+  if (!towards || d > kApproach)
+    return -1;
+  return s.skill == Skill::kLadder ? to_edge : d;
 }
 
 void Autopilot::update_steps(const World& world)
@@ -55,25 +61,31 @@ void Autopilot::update_steps(const World& world)
     StepState& st = steps_[i];
     if (st.cooldown > 0)
       --st.cooldown;
-    // Done while its effect holds: a blocker in place, or a walker through.
+    // Done while its effect holds: a wall standing, or a walker through.
     bool ok = false;
-    for (int j = 0; j < world.count() && !ok; ++j)
+    if (s.skill == Skill::kWaller)
     {
-      const Walker& w = world.walker(j);
-      if (s.skill == Skill::kBlocker)
-        ok = w.state == State::kBlocking && on_row(w, s.y) && w.x >= s.x0 - 4 && w.x <= s.x1 + 4;
-      else
+      for (int x = s.success.x; x < s.success.right() && !ok; ++x)
+        ok = world.terrain().solid(x, s.success.y);
+    }
+    else
+    {
+      for (int j = 0; j < world.count() && !ok; ++j)
+      {
+        const Walker& w = world.walker(j);
         ok = w.state != State::kDead && s.success.contains(w.x, w.y);
+      }
     }
     st.done = st.done || ok;
-    if (s.skill == Skill::kBlocker && !ok)
-      st.done = false;
+    if (s.skill == Skill::kWaller && !ok)
+      st.done = false;  // knocked down: build another
     if (st.done || st.assigned < 0)
       continue;
     const Walker& w = world.walker(st.assigned);
     const bool busy = w.state == State::kDigging || w.state == State::kBuilding ||
-                      w.state == State::kShrugging || w.state == State::kBlocking ||
-                      w.state == State::kUnrolling || w.state == State::kClimbing || w.rope;
+                      w.state == State::kShrugging || w.state == State::kBashing ||
+                      w.state == State::kWalling || w.state == State::kUnrolling ||
+                      w.state == State::kClimbing || w.rope;
     if (!w.active() || !busy)
     {
       st.assigned = -1;  // didn't work; try again with someone else
@@ -134,7 +146,13 @@ bool Autopilot::choose(const World& world)
       bool taken = false;
       for (int k = 0; k < level_->step_count; ++k)
         taken = taken || (steps_[k].assigned == j && !steps_[k].done);
-      const int d = taken ? -1 : approach(s, w);
+      int d = taken ? -1 : approach(s, w);
+      // Skip walkers that would be out of the zone before the click: thinking
+      // plus the cursor's flight (the slowest when checking, else the least).
+      const int exit = w.dir > 0 ? s.x1 - w.x : w.x - s.x0;
+      const int lead = checking_ ? (s.critical ? 5 + 6 : 12 + 8) : (s.critical ? 2 + 6 : 4 + 8);
+      if (d >= 0 && w.state == State::kWalking && exit < lead)
+        d = -1;
       if (d >= 0 && d < best_d)
         best = j, best_d = d;
     }
@@ -145,27 +163,6 @@ bool Autopilot::choose(const World& world)
     }
   }
 
-  // At the end: free the blockers once nobody else is left to save.
-  if (world.spawned() == world.params().total)
-  {
-    int blocker = -1;
-    bool others = false;
-    for (int j = 0; j < world.count(); ++j)
-    {
-      const Walker& w = world.walker(j);
-      if (!w.active())
-        continue;
-      if (w.state == State::kBlocking && w.fuse < 0)
-        blocker = j;
-      else if (w.state != State::kBlocking)
-        others = true;
-    }
-    if (blocker >= 0 && !others && world.can_assign(blocker, Skill::kExploder))
-    {
-      aim(blocker, Skill::kExploder, -1, false);
-      return true;
-    }
-  }
   return false;
 }
 

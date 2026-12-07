@@ -27,7 +27,8 @@ constexpr uint32_t kTakeoverMs = 20000;  // the user has control until this long
 constexpr uint32_t kStuckMs = 60000;     // all out and nothing saved or lost
 constexpr uint32_t kMaxLevelTicks = 8 * 60 * kTicksPerSecond;
 constexpr int kPickRadius = 12;
-constexpr int kGravity = 2;  // particles, 1/16 px per tick per tick
+constexpr int kGravity = 2;        // particles, 1/16 px per tick per tick
+constexpr int kLavaFlowTicks = 3;  // logic ticks per step of the lava colour cycle
 
 Rect panel_rect(int w, int play_h, int h)
 {
@@ -82,7 +83,7 @@ void Walkers::new_level(sim::Context& ctx, bool retry)
   if (retry)
   {
     ++attempt_;
-    generate(seed_, terrain_, avoid, &level_);
+    generate(seed_, terrain_, avoid, &level_, options_);
   }
   else
   {
@@ -95,14 +96,14 @@ void Walkers::new_level(sim::Context& ctx, bool retry)
     for (uint32_t k = 0; k < 64 && !found; ++k)
     {
       seed_ = base + k * 7919u;
-      found = generate(seed_, terrain_, avoid, &level_) && verify(level_, terrain_);
+      found = generate(seed_, terrain_, avoid, &level_, options_) && verify(level_, terrain_);
     }
     for (uint32_t k = 0; !found && k < 1000; ++k)
     {
       seed_ = base + 0x10000u + k;
-      found = generate(seed_, terrain_, avoid, &level_);
+      found = generate(seed_, terrain_, avoid, &level_, options_);
     }
-    generate(seed_, terrain_, avoid, &level_);
+    generate(seed_, terrain_, avoid, &level_, options_);
   }
 
   gfx::Canvas bg(s.bg());
@@ -131,7 +132,7 @@ void Walkers::new_level(sim::Context& ctx, bool retry)
   phase_ = Phase::kIntro;
   phase_ms_ = 0;
   since_progress_ms_ = 0;
-  last_saved_ = last_lost_ = 0;
+  last_saved_ = last_lost_ = last_assigned_ = 0;
   status_key_ = ~0u;
   draw_bar(ctx);
   s.invalidate_all();
@@ -208,6 +209,12 @@ int Walkers::walker_at(int x, int y, Skill s) const
   return best;
 }
 
+void Walkers::action(sim::Context& ctx, int index)
+{
+  if (index == 0)
+    new_level(ctx, false);  // as after a win: a new, checked level
+}
+
 void Walkers::tap(sim::Context& ctx, int x, int y)
 {
   since_touch_ms_ = 0;
@@ -255,6 +262,9 @@ void Walkers::effects()
         break;
       case Effect::Kind::kSaved:
         count = 8, vy0 = -24;
+        break;
+      case Effect::Kind::kBurn:
+        count = 10, vy0 = -28;
         break;
       default:
         break;
@@ -304,10 +314,14 @@ void Walkers::logic_tick(sim::Context& ctx)
     }
     world_.tick();
     effects();
-    if (world_.saved() != last_saved_ || world_.lost() != last_lost_)
+    // Progress: a walker saved or lost, or a skill given (the autopilot or
+    // the user is still working the level).
+    if (world_.saved() != last_saved_ || world_.lost() != last_lost_ ||
+        world_.assigned() != last_assigned_)
     {
       last_saved_ = world_.saved();
       last_lost_ = world_.lost();
+      last_assigned_ = world_.assigned();
       since_progress_ms_ = 0;
     }
     if (world_.hatch_open() && !hatch_open_)
@@ -315,7 +329,8 @@ void Walkers::logic_tick(sim::Context& ctx)
       gfx::Canvas bg(ctx.surface.bg());
       const Rect h = art::hatch_rect(level_.hatch_x, level_.hatch_y + art::kSpriteH);
       for (int y = h.y; y < h.bottom() + 7; ++y)
-        bg.hline(h.x, y, h.w, terrain_.sky(y));
+        for (int x = h.x; x < h.right(); ++x)
+          bg.pixel(x, y, terrain_.backdrop(x, y));
       art::draw_hatch(bg, level_.hatch_x, level_.hatch_y + art::kSpriteH, true);
       ctx.surface.invalidate({h.x, h.y, h.w, h.h + 7});
       hatch_open_ = true;
@@ -324,6 +339,14 @@ void Walkers::logic_tick(sim::Context& ctx)
     if (world_.finished() || world_.hopeless() || world_.ticks() >= kMaxLevelTicks ||
         (all_out && since_progress_ms_ >= kStuckMs))
       end_level(ctx);
+  }
+
+  // Lava flows: step its colours and redraw just the areas holding it.
+  if (level_.lava_count > 0 && ++lava_ticks_ % kLavaFlowTicks == 0)
+  {
+    art::cycle_lava(ctx.surface.palette(), static_cast<int>(lava_ticks_ / kLavaFlowTicks));
+    for (int i = 0; i < level_.lava_count; ++i)
+      ctx.surface.invalidate(level_.lava[i].intersect({0, 0, ctx.surface.width(), play_h_}));
   }
 
   for (auto& p : particles_)
@@ -453,7 +476,12 @@ void Walkers::step(sim::Context& ctx, uint32_t dt_ms)
         phase_ = Phase::kPlaying, phase_ms_ = 0;
       break;
     case Phase::kPlaying:
-      since_progress_ms_ += dt_ms;
+      // Stuck is counted from when the last walker is out, not from the
+      // start: the first walker home can take longer than kStuckMs.
+      if (world_.spawned() == world_.params().total)
+        since_progress_ms_ += dt_ms;
+      else
+        since_progress_ms_ = 0;
       break;
     case Phase::kResult:
       if (world_.won() && phase_ms_ >= kWonMs)

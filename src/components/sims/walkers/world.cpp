@@ -14,7 +14,7 @@ void World::start(Terrain& terrain, const LevelParams& params, uint32_t seed)
   params_.needed = std::min(params_.needed, params_.total);
   rng_.seed_with(seed);
   skills_ = params_.skills;
-  count_ = saved_ = lost_ = 0;
+  count_ = saved_ = lost_ = assigned_ = 0;
   effect_count_ = 0;
   ticks_ = 0;
 }
@@ -71,6 +71,15 @@ void World::update(Walker& w)
 {
   if (w.timer < 255)
     ++w.timer;
+  if (!w.doomed() && in_lava(w))
+  {
+    w.state = State::kBurning;
+    w.timer = 0;
+    w.fuse = -1;
+    w.rope = false;
+    effect(Effect::Kind::kBurn, w.x, w.y - kWalkerH / 2);
+    return;
+  }
   if (w.fuse > 0 && !w.doomed() && --w.fuse == 0)
   {
     explode(w);
@@ -100,9 +109,15 @@ void World::update(Walker& w)
       if (w.timer >= kShrugTicks)
         w.state = State::kWalking, w.timer = 0;
       break;
-    case State::kBlocking:
-      if (!terrain_->solid(w.x, w.y + 1))
-        w.state = State::kFalling, w.fall_from = w.y, w.timer = 0;
+    case State::kBashing:
+      bash(w);
+      break;
+    case State::kWalling:
+      build_wall(w);
+      break;
+    case State::kBurning:
+      if (w.timer >= kBurnTicks)
+        finish(w, State::kDead);
       break;
     case State::kSplatting:
       if (w.timer >= kSplatTicks)
@@ -154,20 +169,6 @@ void World::fall(Walker& w)
   }
 }
 
-bool World::blocked(const Walker& w, int nx) const
-{
-  for (int i = 0; i < count_; ++i)
-  {
-    const Walker& b = walkers_[i];
-    if (&b == &w || b.state != State::kBlocking)
-      continue;
-    if (std::abs(b.y - w.y) < kWalkerH && std::abs(b.x - nx) <= kBlockReach &&
-        (b.x - w.x) * w.dir > 0)
-      return true;
-  }
-  return false;
-}
-
 void World::walk(Walker& w)
 {
   if (params_.goal.contains(w.x, w.y))
@@ -177,11 +178,6 @@ void World::walk(Walker& w)
     return;
   }
   const int nx = w.x + w.dir;
-  if (blocked(w, nx))
-  {
-    w.dir = static_cast<int8_t>(-w.dir);
-    return;
-  }
   if (terrain_->solid(nx, w.y))
   {
     for (int s = 1; s <= kStepUp; ++s)
@@ -226,14 +222,22 @@ void World::dig(Walker& w)
 {
   if (w.timer % kDigTicks != 0)
     return;
+  if (!w.bricks)
+  {
+    // First swing: clear any bumps across the hole's width above the feet,
+    // so none are left floating over the hole on a rough floor.
+    for (int y = w.y - kStepUp; y <= w.y; ++y)
+      terrain_->dig_row(w.x - kDigHalfWidth, w.x + kDigHalfWidth, y);
+    w.bricks = 1;
+  }
   const int row = w.y + 1;
   bool any = false;
   for (int x = w.x - kDigHalfWidth; x <= w.x + kDigHalfWidth; ++x)
   {
     const Material m = terrain_->at(x, row);
-    if (m == Material::kMetal && x >= 0 && x < terrain_->width())
+    if (m == Material::kGranite && x >= 0 && x < terrain_->width())
     {
-      w.state = State::kWalking;  // can't dig metal
+      w.state = State::kWalking;  // can't dig granite
       w.timer = 0;
       return;
     }
@@ -273,6 +277,95 @@ void World::build(Walker& w)
   }
   w.x = static_cast<int16_t>(nx);
   w.y = static_cast<int16_t>(ny);
+}
+
+bool World::in_lava(const Walker& w) const
+{
+  for (int dy : {1, 0, -kWalkerH / 2, -(kWalkerH - 1)})
+    if (terrain_->lava(w.x, w.y + dy))
+      return true;
+  return false;
+}
+
+void World::bash(Walker& w)
+{
+  // What is ahead at body height: dirt to clear, up to any granite. Only
+  // above step height: a bump in the floor, dirt or granite, is walked over.
+  const int top = w.y - kWalkerH + 1;
+  const int bottom = w.y - kStepUp;
+  int dirt = 0;
+  int rock = 0;  // distance to the nearest granite column, 0 if none
+  for (int d = 1; d <= kBashReach && rock == 0; ++d)
+    for (int y = top; y <= bottom; ++y)
+    {
+      const Material m = terrain_->at(w.x + d * w.dir, y);
+      if (m == Material::kGranite)
+      {
+        rock = d;
+        break;
+      }
+      dirt += m == Material::kDirt;
+    }
+  if (rock == 1 || (dirt == 0 && w.bricks))
+  {
+    // Against granite, or through into open space: walk on.
+    w.state = State::kWalking;
+    w.timer = 0;
+    return;
+  }
+  if (dirt == 0)
+  {
+    // Nothing to bash yet: walk on until there is. Turned back by something
+    // it can't bash, it gives up.
+    const int8_t dir = w.dir;
+    walk(w);
+    if (w.state == State::kBashing && w.dir != dir)
+      w.state = State::kWalking, w.timer = 0;
+    return;
+  }
+  if (w.timer % kBashTicks != 0)
+    return;
+  const int reach = rock ? rock - 1 : kBashReach;
+  const int x0 = w.x + w.dir;
+  const int x1 = w.x + w.dir * reach;
+  for (int y = top; y <= w.y; ++y)
+    terrain_->dig_row(std::min(x0, x1), std::max(x0, x1), y);
+  w.bricks = 1;  // has bashed: stops at the next open space
+  w.x = static_cast<int16_t>(x0);
+  if (terrain_->solid(w.x, w.y + 1))
+    return;
+  for (int s = 1; s <= kStepDown; ++s)  // a small dip: step down and bash on
+    if (terrain_->solid(w.x, w.y + 1 + s))
+    {
+      w.y = static_cast<int16_t>(w.y + s);
+      return;
+    }
+  w.state = State::kFalling;
+  w.fall_from = w.y;
+  w.timer = 0;
+}
+
+void World::build_wall(Walker& w)
+{
+  if (w.bricks >= kWalkerH)
+  {
+    w.dir = static_cast<int8_t>(-w.dir);  // as if it had walked into it
+    w.state = State::kWalking;
+    w.timer = 0;
+    return;
+  }
+  const int x0 = w.x + w.dir * 2;
+  const int x1 = w.x + w.dir * (1 + kWallWidth);
+  if (w.bricks == 0)
+  {
+    // Down to the ground under each column first, so that on a rough floor
+    // nobody walks under the wall.
+    for (int x = std::min(x0, x1); x <= std::max(x0, x1); ++x)
+      for (int y = w.y + 1; y <= w.y + kStepDown && !terrain_->solid(x, y); ++y)
+        terrain_->brick(x, x, y);
+  }
+  terrain_->brick(x0, x1, w.y - w.bricks);
+  ++w.bricks;
 }
 
 void World::unroll(Walker& w)
@@ -345,18 +438,25 @@ bool World::assign(int i, Skill s)
   int& left = skills_[static_cast<int>(s)];
   if (left != kUnlimited)
     --left;
+  ++assigned_;
   Walker& w = walkers_[i];
   switch (s)
   {
     case Skill::kDigger:
       w.state = State::kDigging;
+      w.bricks = 0;
       break;
     case Skill::kBuilder:
       w.state = State::kBuilding;
       w.bricks = 0;
       break;
-    case Skill::kBlocker:
-      w.state = State::kBlocking;
+    case Skill::kBasher:
+      w.state = State::kBashing;
+      w.bricks = 0;
+      break;
+    case Skill::kWaller:
+      w.state = State::kWalling;
+      w.bricks = 0;
       break;
     case Skill::kExploder:
       w.fuse = kFuseTicks;

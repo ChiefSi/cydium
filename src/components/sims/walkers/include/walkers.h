@@ -41,10 +41,30 @@ class Walkers : public sim::Simulation
   void step(sim::Context& ctx, uint32_t dt_ms) override;
   void tap(sim::Context& ctx, int x, int y) override;
 
-  // Applies from the next level.
+  // Menu action 0: skip to a new level.
+  int action_count() const override
+  {
+    return 1;
+  }
+  const char* action_name(int index) const override
+  {
+    (void)index;
+    return "Next level";
+  }
+  void action(sim::Context& ctx, int index) override;
+
+  // These apply from the next level.
   void set_difficulty(Difficulty d)
   {
     difficulty_ = d;
+  }
+  void set_lava(Amount a)
+  {
+    options_.lava = a;
+  }
+  void set_walls(Amount a)
+  {
+    options_.walls = a;
   }
 
  private:
@@ -83,10 +103,12 @@ class Walkers : public sim::Simulation
   Level level_;
   Autopilot pilot_;
   Difficulty difficulty_ = Difficulty::kMedium;
+  Options options_;  // what levels are generated with
   Phase phase_ = Phase::kIntro;
   uint32_t seed_ = 1;
   int attempt_ = 0;
   int level_number_ = 0;
+  uint32_t lava_ticks_ = 0;  // logic ticks, for the lava colour cycle
   int play_h_ = 0;
   gfx::Rect bar_;
   gfx::Rect reserved_;
@@ -99,6 +121,7 @@ class Walkers : public sim::Simulation
   uint32_t since_touch_ms_ = 1u << 30;
   uint32_t since_progress_ms_ = 0;
   int last_saved_ = 0;
+  int last_assigned_ = 0;
   int last_lost_ = 0;
   uint32_t status_key_ = 0;  // what the bar shows, to redraw only on change
   std::array<Particle, kMaxParticles> particles_{};

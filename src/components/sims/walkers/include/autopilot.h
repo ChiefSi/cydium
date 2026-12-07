@@ -70,7 +70,7 @@ class Autopilot
   std::array<StepState, Level::kMaxSteps> steps_{};
   int target_ = -1;
   Skill skill_ = Skill::kDigger;
-  int step_ = -1;  // -1: freeing a blocker at the end
+  int step_ = -1;  // plan step being aimed at, -1 if none
   int think_ = 0;  // ticks before picking the skill
   int fly_ = 0;    // ticks of cursor travel left
   int fly_total_ = 0;

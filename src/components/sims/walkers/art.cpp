@@ -11,7 +11,8 @@ namespace
 {
 
 // Walker frames, facing right, 8 x 10. H hair, S skin, B clothes, D dark
-// clothes, G tool grey, R rope, r dark rope.
+// clothes, G tool grey, R rope, r dark rope, K charred, F and Y flames,
+// A ash.
 const char* const kWalk[4][kSpriteH] = {
     {"...HHH..", "..HHHHH.", "...HSS..", "....SS..", "...BBB..", "...BBBS.", "...BBB..", "...DDD..",
      "..D..D..", ".D....D."},
@@ -41,8 +42,24 @@ const char* const kBuild[2][kSpriteH] = {
     {"........", "...HHH..", "..HHHHH.", "...HSS..", "....SS..", "...BBB..", "...BBB.S", "...DDDSS",
      "..D..D..", "..D..D.."},
 };
-const char* const kBlock[kSpriteH] = {"...HHH..", "..HHHHH.", "...SSS..", "....S...", "SBBBBBBS",
-                                      "...BBB..", "...BBB..", "...DDD..", "..D...D.", ".D.....D"};
+// Bashing: punching forward, fists alternating.
+const char* const kBash[2][kSpriteH] = {
+    {"...HHH..", "..HHHHH.", "...HSS..", "....SS..", "...BBBSS", "...BBB.S", "...BBB..", "...DDD..",
+     "..D..D..", ".D....D."},
+    {"...HHH..", "..HHHHH.", "...HSS..", "....SS..", "...BBB..", "...BBBSS", "...BBB.S", "...DDD..",
+     "...D.D..", "...D.D.."},
+};
+// Burning in lava, then collapsing into a heap of ash.
+const char* const kBurn[4][kSpriteH] = {
+    {"..F..Y..", ".FKKKF..", "..KKKKY.", "...KKK..", "..YKKKF.", "...KKK..", "..FKKK..", "...KKKY.",
+     "...K.K..", "..K...K."},
+    {".Y...F..", "..KKK.Y.", ".FKKKK..", "...KKKF.", "...KKK..", "..YKKK..", "...KKKF.", "..FKKK..",
+     "...K.K..", "...K.K.."},
+    {"........", "........", "........", "...FY...", "..KKKK..", "..KKKKK.", "...KKK..", "..KKKKF.",
+     "..KAKK..", ".KKAKKK."},
+    {"........", "........", "........", "........", "........", "........", "........", "...A....",
+     "..AAAA..", ".AAAAAA."},
+};
 const char* const kShrug[kSpriteH] = {"........", "...HHH..", "..HHHHH.", ".S.HSS.S", "..S.SS.S",
                                       "...BBB..", "...BBB..", "...DDD..", "...D.D..", "...D.D.."};
 const char* const kSplat[3][kSpriteH] = {
@@ -69,16 +86,21 @@ const char* const kIcons[kSkillCount][kIconSize] = {
      "............yyyy", "............bbbb", "........yyyy....", "........bbbb....",
      "....yyyy........", "....bbbb........", "yyyy............", "bbbb............",
      "................", "nnnnnnnnnnnnnnnn", "bbbbbbbbbbbbbbbb", "bbbbbbbbbbbbbbbb"},
+    // Basher: an arrow driving a tunnel through a dirt wall.
+    {"..........bbbbbb", "..........bbbbbb", "..........bbkbbb", "..........bbbbbb",
+     "..........bbbbbb", "........g.......", "........gg......", "ggggggggggg.....",
+     "ggggggggggg.....", "........gg......", "........g.......", "..........bbbbbb",
+     "..........bkbbbb", "..........bbbbbb", "nnnnnnnnnnnnnnnn", "bbbbbbbbbbbbbbbb"},
     // Exploder: a bomb with a lit fuse.
     {"..........y.y...", "...........r....", "..........yry...", ".........g......",
      "........g.......", ".....kkkkk......", "....kkkkkkk.....", "...kkwkkkkkk....",
      "...kwkkkkkkk....", "...kkkkkkkkk....", "...kkkkkkkkk....", "...kkkkkkkkk....",
      "....kkkkkkk.....", ".....kkkkk......", "................", "................"},
-    // Blocker: a figure with arms out.
-    {"................", "......nnnn......", ".....nnnnnn.....", "......ssss......",
-     ".......ss.......", "suuuuuuuuuuuuuus", ".....uuuuuu.....", ".....uuuuuu.....",
-     ".....uuuuuu.....", ".....kkkkkk.....", ".....kk..kk.....", "....kk....kk....",
-     "....kk....kk....", "................", "rrrrrrrrrrrrrrrr", "................"},
+    // Wall builder: a brick wall.
+    {"................", "................", "................", "..bbbbbbbbbbbb..",
+     "..yyyyybyyyyyb..", "..yyyyybyyyyyb..", "..bbbbbbbbbbbb..", "..yybyyyyybyyy..",
+     "..yybyyyyybyyy..", "..bbbbbbbbbbbb..", "..yyyyybyyyyyb..", "..yyyyybyyyyyb..",
+     "..bbbbbbbbbbbb..", "................", "nnnnnnnnnnnnnnnn", "bbbbbbbbbbbbbbbb"},
     // Ladder: a rope coil with its ladder hanging down.
     {"................", "...yyyy.........", ".yybbbbyy.......", "yb.yyyy.by......",
      "yby....yby..b..b", "yby.yy.yby..bbbb", "yby....yby..b..b", "yb.yyyy.by..b..b",
@@ -125,6 +147,14 @@ uint8_t walker_index(char ch, uint8_t hair)
       return ix::kRope;
     case 'r':
       return ix::kRopeDark;
+    case 'K':
+      return static_cast<uint8_t>(ix::kSparkFirst + 7);
+    case 'A':
+      return static_cast<uint8_t>(ix::kSparkFirst + 6);
+    case 'F':
+      return ix::kFlame;
+    case 'Y':
+      return static_cast<uint8_t>(ix::kFlame + 1);
     default:
       return 0;
   }
@@ -178,8 +208,16 @@ void rgb(gfx::Palette& p, uint8_t i, int r, int g, int b)
 
 void setup_palette(gfx::Palette& p)
 {
-  for (int i = 0; i < pal::kSkyCount; ++i)  // night sky, darkest at the bottom
-    rgb(p, pal::kSkyFirst + i, 10 - i / 2, 12 - i / 2, 40 - i * 2);
+  // The cave wall: dark warm grey, darker with depth; a crack, the rock and
+  // a lighter patch per band, only a few shades apart so it stays subtle.
+  for (int band = 0; band < pal::kBackdropBands; ++band)
+  {
+    const int base[3] = {38 - band * 4, 32 - band * 3, 32 - band * 3};
+    const int pct[pal::kBackdropTones] = {72, 100, 126};
+    for (int t = 0; t < pal::kBackdropTones; ++t)
+      rgb(p, static_cast<uint8_t>(pal::kBackdropFirst + band * pal::kBackdropTones + t),
+          base[0] * pct[t] / 100, base[1] * pct[t] / 100, base[2] * pct[t] / 100);
+  }
   // Dirt: 5 shades from the crust down, 8 grains each.
   const int base[5][3] = {
       {196, 128, 72}, {170, 104, 58}, {150, 90, 50}, {132, 78, 44}, {116, 68, 40}};
@@ -193,14 +231,20 @@ void setup_palette(gfx::Palette& p)
   for (int i = 0; i < pal::kBrickCount; ++i)
     rgb(p, pal::kBrickFirst + i, 214 - (i & 1) * 26 - (i >= 2) * 10, 170 - (i & 1) * 22,
         100 - (i & 1) * 16);
-  rgb(p, pal::kMetalFirst + 0, 64, 70, 86);     // shadow edge
-  rgb(p, pal::kMetalFirst + 1, 196, 202, 216);  // lit edge
-  rgb(p, pal::kMetalFirst + 2, 236, 236, 244);  // rivet
-  rgb(p, pal::kMetalFirst + 4, 134, 140, 156);  // face
-  rgb(p, pal::kMetalFirst + 5, 124, 130, 146);
+  // Granite: 4 shades from the surface down, each with two greys, a dark
+  // fleck and a pink one (feldspar).
+  const int granite[4][3] = {{140, 134, 136}, {118, 114, 120}, {58, 54, 60}, {200, 160, 150}};
+  for (int s = 0; s < 4; ++s)
+    for (int k = 0; k < 4; ++k)
+    {
+      const int pct = 100 - s * 9;
+      rgb(p, pal::kGraniteFirst + s * 4 + k, granite[k][0] * pct / 100, granite[k][1] * pct / 100,
+          granite[k][2] * pct / 100);
+    }
   rgb(p, pal::kLadderFirst + 0, 214, 172, 104);  // near rail
   rgb(p, pal::kLadderFirst + 1, 176, 132, 76);   // rung
   rgb(p, pal::kLadderFirst + 2, 150, 108, 60);   // far rail
+  cycle_lava(p, 0);
 
   rgb(p, ix::kHatchDark, 96, 60, 28);
   rgb(p, ix::kHatchLight, 150, 100, 52);
@@ -250,6 +294,19 @@ void setup_palette(gfx::Palette& p)
   rgb(p, ix::kFlame + 1, 255, 236, 120);
 }
 
+void cycle_lava(gfx::Palette& p, int phase)
+{
+  // Dark crust to a bright core and back, so the bands flow smoothly.
+  static const uint8_t kLava[pal::kLavaCount][3] = {{150, 24, 8},   {200, 48, 8},   {240, 96, 16},
+                                                    {255, 160, 32}, {255, 214, 80}, {255, 160, 32},
+                                                    {240, 96, 16},  {200, 48, 8}};
+  for (int i = 0; i < pal::kLavaCount; ++i)
+  {
+    const uint8_t* c = kLava[(i + phase) & (pal::kLavaCount - 1)];
+    p.set(static_cast<uint8_t>(pal::kLavaFirst + i), c[0], c[1], c[2]);
+  }
+}
+
 gfx::Rect draw_walker(gfx::Canvas& c, const Walker& w, uint32_t tick)
 {
   const char* const* frame = kWalk[(w.x & 0x7FFF) / 2 % 4];
@@ -274,8 +331,14 @@ gfx::Rect draw_walker(gfx::Canvas& c, const Walker& w, uint32_t tick)
     case State::kExiting:
       frame = kShrug;
       break;
-    case State::kBlocking:
-      frame = kBlock;
+    case State::kBashing:
+      frame = kBash[(tick / 2) & 1];
+      break;
+    case State::kWalling:
+      frame = kBuild[(tick / 2) & 1];
+      break;
+    case State::kBurning:
+      frame = kBurn[w.timer < 12 ? (tick / 2) & 1 : w.timer < 20 ? 2 : 3];
       break;
     case State::kSplatting:
       frame = kSplat[std::min(2, w.timer / 4)];

@@ -132,6 +132,12 @@ void on_setting_changed(settings::Id id, uint8_t value, void*)
     case settings::Id::kWalkersLevel:
       s_walkers.set_difficulty(static_cast<walkers::Difficulty>(value));
       break;
+    case settings::Id::kWalkersLava:
+      s_walkers.set_lava(static_cast<walkers::Amount>(value));
+      break;
+    case settings::Id::kWalkersWalls:
+      s_walkers.set_walls(static_cast<walkers::Amount>(value));
+      break;
     default:
       break;
   }
@@ -204,6 +210,8 @@ extern "C" void app_main()
   s_sims.add(s_walkers);
   s_walkers.set_difficulty(
       static_cast<walkers::Difficulty>(settings::get(settings::Id::kWalkersLevel)));
+  s_walkers.set_lava(static_cast<walkers::Amount>(settings::get(settings::Id::kWalkersLava)));
+  s_walkers.set_walls(static_cast<walkers::Amount>(settings::get(settings::Id::kWalkersWalls)));
   s_menu.begin(s_renderer, s_sims);  // first: simulations keep clear of the icon
   select_simulation(settings::get(settings::Id::kSimulation));
   settings::set_listener(on_setting_changed, nullptr);

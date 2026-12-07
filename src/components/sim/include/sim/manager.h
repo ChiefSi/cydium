@@ -55,6 +55,17 @@ class Manager
   void step(uint32_t dt_ms);
   void tap(int x, int y);
 
+  // The active simulation's menu actions (none if nothing runs).
+  int action_count() const
+  {
+    return active_ >= 0 ? sims_[active_]->action_count() : 0;
+  }
+  const char* action_name(int index) const
+  {
+    return sims_[active_]->action_name(index);
+  }
+  void action(int index);
+
  private:
   bool begin_active();
   void clear_surface();

@@ -47,6 +47,24 @@ class Simulation
     (void)x;
     (void)y;
   }
+
+  // Things the menu offers to do to this simulation while it runs, such as
+  // skipping to the next level or triggering an event: how many, their menu
+  // labels, and running one (on the same task as step()).
+  virtual int action_count() const
+  {
+    return 0;
+  }
+  virtual const char* action_name(int index) const
+  {
+    (void)index;
+    return "";
+  }
+  virtual void action(Context& ctx, int index)
+  {
+    (void)ctx;
+    (void)index;
+  }
 };
 
 }  // namespace sim
