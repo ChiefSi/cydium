@@ -85,15 +85,18 @@ class Painter
       }
   }
 
-  // Fills [x0, x1) x [y0, y1) with granite: speckled rock (two greys, dark
-  // and pink flecks), darker with depth below `top`.
+  // Fills [x0, x1) x [y0, y1) with granite: rock mottled in 2 x 2 blocks of
+  // two slate tones (coarser than the dirt's per-pixel grain), with single
+  // dark and pale flecks, darker with depth below `top`.
   void granite(int x0, int x1, int y0, int y1, int top)
   {
     for (int y = std::max(y0, 0); y < std::min(y1, t_.height()); ++y)
       for (int x = std::max(x0, 0); x < std::min(x1, t_.width()); ++x)
       {
-        const uint32_t r = hash(x * 3 + 7, y * 5 + 11) & 15;
-        const int kind = r < 7 ? 0 : r < 12 ? 1 : r < 14 ? 2 : 3;
+        const int block = static_cast<int>(hash((x >> 1) * 3 + 7, (y >> 1) * 5 + 11) & 1);
+        // Flecks: dark 2 in 32 pixels, pale 3 in 32.
+        const uint32_t fleck = hash(x + 101, y + 37) & 31;
+        const int kind = fleck < 2 ? 2 : fleck < 5 ? 3 : block;
         const int shade = std::clamp((y - top) / 3, 0, 3);
         t_.pixel(x, y) = static_cast<uint8_t>(pal::kGraniteFirst + shade * 4 + kind);
       }

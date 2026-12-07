@@ -18,13 +18,14 @@ enum class Type : uint8_t
 
 enum class Id : uint8_t
 {
-  kInvert,        // bool: invert display colours
-  kOrientation,   // enum: Orientation
-  kIconPosition,  // enum: Corner
-  kSimulation,    // index of the active simulation (not in a settings group)
-  kDwarvesLevel,  // enum: Difficulty of the Dwarves simulation
-  kDwarvesLava,   // slider: Amount of lava in Dwarves levels
-  kDwarvesWalls,  // slider: Amount of walls in Dwarves levels
+  kInvert,           // bool: invert display colours
+  kOrientation,      // enum: Orientation
+  kIconPosition,     // enum: Corner
+  kSimulation,       // index of the active simulation (not in a settings group)
+  kDwarvesLevel,     // enum: Difficulty of the Dwarves simulation
+  kDwarvesLava,      // slider: Amount of lava in Dwarves levels
+  kDwarvesWalls,     // slider: Amount of walls in Dwarves levels
+  kDwarvesContrast,  // slider: 0..4, how much granite stands out from dirt
   kCount,
 };
 

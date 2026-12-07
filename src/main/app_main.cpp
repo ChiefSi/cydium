@@ -138,6 +138,9 @@ void on_setting_changed(settings::Id id, uint8_t value, void*)
     case settings::Id::kDwarvesWalls:
       s_dwarves.set_walls(static_cast<dwarves::Amount>(value));
       break;
+    case settings::Id::kDwarvesContrast:
+      s_dwarves.set_contrast(value);
+      break;
     default:
       break;
   }
@@ -212,6 +215,7 @@ extern "C" void app_main()
       static_cast<dwarves::Difficulty>(settings::get(settings::Id::kDwarvesLevel)));
   s_dwarves.set_lava(static_cast<dwarves::Amount>(settings::get(settings::Id::kDwarvesLava)));
   s_dwarves.set_walls(static_cast<dwarves::Amount>(settings::get(settings::Id::kDwarvesWalls)));
+  s_dwarves.set_contrast(settings::get(settings::Id::kDwarvesContrast));
   s_menu.begin(s_renderer, s_sims);  // first: simulations keep clear of the icon
   select_simulation(settings::get(settings::Id::kSimulation));
   settings::set_listener(on_setting_changed, nullptr);

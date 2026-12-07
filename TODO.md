@@ -45,6 +45,8 @@ isn't timing-accurate.
       floors), rough floors (0-2 px) and stalactites look natural on the
       panel.
 - [ ] Menu: the Dwarves Lava and Walls sliders are easy to set by touch.
+- [ ] Dwarves granite: pick the Contrast step that reads best on the panel
+      and make it the default (Normal now).
 - [ ] Menu: Next level skips at once (the pause while it checks a level).
 - [ ] Dwarves backdrop: the cave texture is subtle and doesn't hide dwarves.
 - [ ] Dwarves obstacles: basher and wall builder sprites and icons, lava

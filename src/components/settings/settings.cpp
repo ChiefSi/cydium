@@ -16,6 +16,7 @@ constexpr const char* kNamespace = "cydium";
 constexpr const char* kOrientationOptions[] = {"Portrait", "Landscape"};
 constexpr const char* kDifficultyOptions[] = {"Easy", "Medium", "Hard"};
 constexpr const char* kAmountOptions[] = {"None", "Few", "Normal", "Many"};
+constexpr const char* kContrastOptions[] = {"Subtle", "Low", "Normal", "High", "Max"};
 constexpr const char* kCornerOptions[] = {"Top left", "Top right", "Bottom left", "Bottom right"};
 
 #ifdef CONFIG_CYD_LCD_INVERT_DEFAULT
@@ -53,6 +54,7 @@ constexpr Info kInfo[kCount] = {
     {"walk.level", "Dwarves", "Difficulty", Type::kEnum, kDifficultyOptions, 3, kMedium},
     {"walk.lava", "Dwarves", "Lava", Type::kSlider, kAmountOptions, 4, kNormal},
     {"walk.walls", "Dwarves", "Walls", Type::kSlider, kAmountOptions, 4, kNormal},
+    {"dwarf.contrast", "Dwarves", "Contrast", Type::kSlider, kContrastOptions, 5, 2},
 };
 
 uint8_t s_values[kCount] = {};

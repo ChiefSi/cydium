@@ -275,6 +275,8 @@ the menu over the dimmed scene:
     gaps.
   - **Walls:** None, Few, Normal or Many stalagmites, granite boulders and
     columns.
+  - **Contrast:** how much granite stands out from dirt, from Subtle (a warm
+    grey) to Max (a strong blue slate). Applies at once.
 
 Tap a checkbox to toggle it, a choice to cycle it, and a slider where along
 its bar you want it. Changes apply at once
