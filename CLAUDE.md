@@ -44,7 +44,7 @@ paths are relative to `src/`. `README.md` covers setup, build and flashing.
 - ESP-IDF is v6.x (`IDF_VERSION` in `Containerfile`): use `esp_driver_*`
   components, not `driver`. cJSON needs the `espressif/cjson` managed
   component.
-- "Walkers" is original: Lemmings-like mechanics only, never its name,
+- "Dwarves" is original: Lemmings-like mechanics only, never its name,
   sprites or levels.
 
 ## Git

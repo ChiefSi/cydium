@@ -56,6 +56,14 @@ void Manager::step(uint32_t dt_ms)
   sims_[active_]->step(ctx, dt_ms);
 }
 
+void Manager::action(int index)
+{
+  if (active_ < 0 || index < 0 || index >= sims_[active_]->action_count())
+    return;
+  Context ctx{surface_, rng_};
+  sims_[active_]->action(ctx, index);
+}
+
 void Manager::tap(int x, int y)
 {
   if (active_ < 0)

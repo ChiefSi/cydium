@@ -10,7 +10,7 @@
 #include "terrain.h"
 #include "world.h"
 
-namespace walkers
+namespace dwarves
 {
 
 // How many skills a level gives, compared with what its plan needs.
@@ -21,30 +21,50 @@ enum class Difficulty : uint8_t
   kHard,    // one spare of each
 };
 
-// Walkers: an original scene with Lemmings-style mechanics. Small walkers
+// Dwarves: an original scene with Lemmings-style mechanics. Small dwarves
 // drop from a hatch and must be guided to the goal with skills. An autopilot
 // plays by default; touching the screen takes over until 20 s without a
 // touch.
-class Walkers : public sim::Simulation
+class Dwarves : public sim::Simulation
 {
  public:
   const char* name() const override
   {
-    return "Walkers";
+    return "Dwarves";
   }
   const char* description() const override
   {
-    return "Guide the walkers home";
+    return "Guide the dwarves home";
   }
 
   bool begin(sim::Context& ctx) override;
   void step(sim::Context& ctx, uint32_t dt_ms) override;
   void tap(sim::Context& ctx, int x, int y) override;
 
-  // Applies from the next level.
+  // Menu action 0: skip to a new level.
+  int action_count() const override
+  {
+    return 1;
+  }
+  const char* action_name(int index) const override
+  {
+    (void)index;
+    return "Next level";
+  }
+  void action(sim::Context& ctx, int index) override;
+
+  // These apply from the next level.
   void set_difficulty(Difficulty d)
   {
     difficulty_ = d;
+  }
+  void set_lava(Amount a)
+  {
+    options_.lava = a;
+  }
+  void set_walls(Amount a)
+  {
+    options_.walls = a;
   }
 
  private:
@@ -64,7 +84,7 @@ class Walkers : public sim::Simulation
   };
 
   static constexpr int kMaxParticles = 64;
-  static constexpr int kMaxDrawn = World::kMaxWalkers + kMaxParticles + 8;
+  static constexpr int kMaxDrawn = World::kMaxDwarves + kMaxParticles + 8;
 
   void new_level(sim::Context& ctx, bool retry);
   void layout(sim::Context& ctx);
@@ -75,7 +95,7 @@ class Walkers : public sim::Simulation
   void effects();
   void end_level(sim::Context& ctx);
   int button_at(int x, int y) const;
-  int walker_at(int x, int y, Skill s) const;
+  int dwarf_at(int x, int y, Skill s) const;
   bool user_active() const;
 
   Terrain terrain_;
@@ -83,10 +103,12 @@ class Walkers : public sim::Simulation
   Level level_;
   Autopilot pilot_;
   Difficulty difficulty_ = Difficulty::kMedium;
+  Options options_;  // what levels are generated with
   Phase phase_ = Phase::kIntro;
   uint32_t seed_ = 1;
   int attempt_ = 0;
   int level_number_ = 0;
+  uint32_t lava_ticks_ = 0;  // logic ticks, for the lava colour cycle
   int play_h_ = 0;
   gfx::Rect bar_;
   gfx::Rect reserved_;
@@ -99,6 +121,7 @@ class Walkers : public sim::Simulation
   uint32_t since_touch_ms_ = 1u << 30;
   uint32_t since_progress_ms_ = 0;
   int last_saved_ = 0;
+  int last_assigned_ = 0;
   int last_lost_ = 0;
   uint32_t status_key_ = 0;  // what the bar shows, to redraw only on change
   std::array<Particle, kMaxParticles> particles_{};
@@ -107,4 +130,4 @@ class Walkers : public sim::Simulation
   bool hatch_open_ = false;
 };
 
-}  // namespace walkers
+}  // namespace dwarves

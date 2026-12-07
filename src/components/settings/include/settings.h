@@ -11,8 +11,9 @@ namespace settings
 
 enum class Type : uint8_t
 {
-  kBool,  // value 0 or 1, shown as a checkbox
-  kEnum,  // value 0 .. option_count - 1, shown as a choice
+  kBool,    // value 0 or 1, shown as a checkbox
+  kEnum,    // value 0 .. option_count - 1, shown as a choice
+  kSlider,  // value 0 .. option_count - 1, shown as a bar set by where it is tapped
 };
 
 enum class Id : uint8_t
@@ -21,7 +22,9 @@ enum class Id : uint8_t
   kOrientation,   // enum: Orientation
   kIconPosition,  // enum: Corner
   kSimulation,    // index of the active simulation (not in a settings group)
-  kWalkersLevel,  // enum: Difficulty of the Walkers simulation
+  kDwarvesLevel,  // enum: Difficulty of the Dwarves simulation
+  kDwarvesLava,   // slider: Amount of lava in Dwarves levels
+  kDwarvesWalls,  // slider: Amount of walls in Dwarves levels
   kCount,
 };
 
@@ -32,12 +35,21 @@ enum Orientation : uint8_t
   kLandscape = 1,
 };
 
-// Values of Id::kWalkersLevel.
+// Values of Id::kDwarvesLevel.
 enum Difficulty : uint8_t
 {
   kEasy = 0,
   kMedium = 1,
   kHard = 2,
+};
+
+// Values of Id::kDwarvesLava and Id::kDwarvesWalls.
+enum Amount : uint8_t
+{
+  kNone = 0,
+  kFew = 1,
+  kNormal = 2,
+  kMany = 3,
 };
 
 // Values of Id::kIconPosition.

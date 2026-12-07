@@ -219,20 +219,32 @@ Simulation page and restored at boot:
   balls touch are sent to the panel. A tap moves the red ball there.
 - **Starfield:** stars drifting past in three parallax layers. A tap toggles
   warp speed.
-- **Walkers:** small walkers drop from a hatch and have to reach the door.
-  Each level is generated at random, with walls, gaps, deep drops, metal
-  and floors to dig through, and the bar at the bottom gives five skills:
-  digger, builder (a staircase), exploder (3 s fuse, also the only way to
-  stop a walker's skill), blocker and ladder. A walker given the ladder
-  carries a rope coil to the next ledge, however low, and lets a rope
-  ladder down from the edge to the floor below. The ladder stays, and every walker that reaches it
-  climbs down, so one is enough for a deep drop.
-  The level banner says how many walkers must be saved out of how many.
+- **Dwarves:** small dwarves drop from a hatch and have to reach the door.
+  Each level is generated at random, in a cave (a dark, textured rock wall
+  behind) of rough dirt floors with
+  stalactites hanging under them: stalagmites and granite boulders to build
+  over, columns up to the floor above to bash through, gaps, deep drops,
+  abysses, lava pits and lavafalls, and floors to dig through (granite can't
+  be dug, bashed or blasted). A dwarf that touches lava burns and collapses
+  into ash. The bar at the bottom gives six skills:
+  - **digger:** digs straight down;
+  - **builder:** lays a staircase of 12 bricks, over walls, gaps and lava;
+  - **basher:** walks on to the next dirt and tunnels straight through it
+    until it breaks into open space; granite stops it;
+  - **exploder:** 3 s fuse, also the only way to stop a dwarf's skill;
+  - **wall builder:** builds a brick wall as high as itself in front of it,
+    then turns back; the wall turns every dwarf that reaches it;
+  - **ladder:** the dwarf carries a rope coil to the next ledge, however
+    low, and lets a rope ladder down from the edge to the floor below. The
+    ladder stays, and every dwarf that reaches it climbs down, so one is
+    enough for a deep drop.
+
+  The level banner says how many dwarves must be saved out of how many.
   - An autopilot plays by default, like a player working the level out: it
     pauses to look at new obstacles, makes the odd mistake and gets better
     on retries. Every level is played through by the autopilot before it is
     shown, so each one can be won.
-  - Touch to take over: tap a skill button, then a walker. The status line
+  - Touch to take over: tap a skill button, then a dwarf. The status line
     shows `YOU`; the autopilot takes back over after 20 s without a touch.
   - A lost level offers Retry or New (the autopilot picks one if you
     don't). Rotating the screen starts a new level.
@@ -248,16 +260,24 @@ the menu over the dimmed scene:
 
 - **Simulation:** the simulations, with the running one highlighted. Tap one
   to switch to it; the menu closes.
+- The running simulation's actions, below the pages: Dwarves has **Next
+  level**, which skips to a new level. The menu closes.
 - **About:** the product name (`CONFIG_CYD_PRODUCT_NAME`, default `cydium`)
   and the version.
 - **Settings > Display:**
   - **Invert colours** (checkbox);
   - **Orientation:** Portrait or Landscape;
   - **Menu icon:** which corner the icon sits in.
-- **Settings > Walkers > Difficulty:** Easy (unlimited skills), Medium (a
-  few spare skills) or Hard (one spare of each). Applies from the next level.
+- **Settings > Dwarves:** these apply from the next level.
+  - **Difficulty:** Easy (unlimited skills), Medium (a few spare skills) or
+    Hard (one spare of each).
+  - **Lava:** None, Few, Normal or Many lava pits, lavafalls and lava-filled
+    gaps.
+  - **Walls:** None, Few, Normal or Many stalagmites, granite boulders and
+    columns.
 
-Tap a checkbox to toggle it and a choice to cycle it. Changes apply at once
+Tap a checkbox to toggle it, a choice to cycle it, and a slider where along
+its bar you want it. Changes apply at once
 and are saved in NVS, so they survive a reboot. `<` goes back; `x`, a tap
 outside the panel or the BOOT button closes; and the menu closes by itself
 after 10 seconds without a touch.
@@ -433,7 +453,7 @@ src/                  the ESP-IDF project (the only thing the build sees)
     sim/              hardware-free: Simulation interface, Manager, Surface,
                       Rng
     sims/             one component per simulation (bounce, starfield,
-                      walkers)
+                      dwarves)
     touch/            bit-banged XPT2046, Kconfig calibration
     ui/               menu overlay, icon PNG and converter
   test/               host unit tests (./build.sh --test)

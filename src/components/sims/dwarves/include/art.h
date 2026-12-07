@@ -6,9 +6,9 @@
 #include "gfx/palette.h"
 #include "world.h"
 
-// Original pixel art for Walkers: palette, walker sprites, skill icons, the
+// Original pixel art for Dwarves: palette, dwarf sprites, skill icons, the
 // hatch and the goal door. Sprites are text art: one character per pixel.
-namespace walkers::art
+namespace dwarves::art
 {
 
 // Foreground and UI palette indices (see also pal:: in terrain.h).
@@ -49,13 +49,16 @@ constexpr uint8_t kFlame = 190;  // 190..191
 }  // namespace ix
 
 void setup_palette(gfx::Palette& p);
+// Sets the lava colours for animation step `phase`; the lava areas must then
+// be redrawn.
+void cycle_lava(gfx::Palette& p, int phase);
 
 constexpr int kSpriteW = 8;
 constexpr int kSpriteH = 10;
 constexpr int kIconSize = 16;
 
-// Draws a walker with its feet at (x, y). Returns the area drawn.
-gfx::Rect draw_walker(gfx::Canvas& c, const Walker& w, uint32_t tick);
+// Draws a dwarf with its feet at (x, y). Returns the area drawn.
+gfx::Rect draw_dwarf(gfx::Canvas& c, const Dwarf& w, uint32_t tick);
 
 // Draws a skill icon with its top-left corner at (x, y).
 void draw_icon(gfx::Canvas& c, Skill s, int x, int y);
@@ -71,4 +74,4 @@ void draw_door(gfx::Canvas& c, int x, int y);
 // The cursor (an arrow), pointing at (x, y).
 gfx::Rect draw_cursor(gfx::Canvas& c, int x, int y);
 
-}  // namespace walkers::art
+}  // namespace dwarves::art

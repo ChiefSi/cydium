@@ -1,5 +1,6 @@
 #include "menu.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "buildinfo.h"
@@ -75,7 +76,7 @@ int wrap(const char* s, int cols, char (*lines)[48], int max_lines)
 
 }  // namespace
 
-void Menu::begin(display::Renderer& renderer, const sim::Manager& sims)
+void Menu::begin(display::Renderer& renderer, sim::Manager& sims)
 {
   renderer_ = &renderer;
   sims_ = &sims;
@@ -165,6 +166,8 @@ void Menu::build_items()
       row(Kind::kPage, static_cast<int>(Page::kSimulation), kNavRowH);
       row(Kind::kPage, static_cast<int>(Page::kSettings), kNavRowH);
       row(Kind::kPage, static_cast<int>(Page::kAbout), kNavRowH);
+      for (int i = 0; i < sims_->action_count(); ++i)
+        row(Kind::kAction, i, kNavRowH);
       break;
     case Page::kSimulation:
       // TODO: page or scroll once there are more simulations than fit.
@@ -256,8 +259,18 @@ bool Menu::tap(int x, int y, uint32_t now_ms)
       {
         const auto id = static_cast<settings::Id>(it.arg);
         const settings::Info& info = settings::info(id);
-        // Bools toggle, enums cycle. The change listener may call relayout().
-        settings::set(id, static_cast<uint8_t>((settings::get(id) + 1) % info.option_count));
+        // Bools toggle, enums cycle, sliders take the step under the tap.
+        // The change listener may call relayout().
+        if (info.type == settings::Type::kSlider)
+        {
+          const int track_w = it.rect.w - 2 * kPad;
+          const int step = (x - (it.rect.x + kPad)) * info.option_count / std::max(1, track_w);
+          settings::set(id, static_cast<uint8_t>(std::clamp(step, 0, info.option_count - 1)));
+        }
+        else
+        {
+          settings::set(id, static_cast<uint8_t>((settings::get(id) + 1) % info.option_count));
+        }
         renderer_->invalidate(panel_);
         break;
       }
@@ -266,6 +279,13 @@ bool Menu::tap(int x, int y, uint32_t now_ms)
         settings::set(settings::Id::kSimulation, static_cast<uint8_t>(it.arg));
         close();
         break;
+      case Kind::kAction:
+      {
+        const int index = it.arg;
+        close();  // first, so the scene the action draws is shown
+        sims_->action(index);
+        break;
+      }
     }
     return true;
   }
@@ -373,6 +393,13 @@ void Menu::draw_item(gfx::ChunkCanvas& c, const Item& item)
     return;
   }
 
+  if (item.kind == Kind::kAction)
+  {
+    const char* label = sims_->action_name(item.arg);
+    c.text(x, r.y + (r.h - 16) / 2, label, kAccent, fit_scale(label, inner_w));
+    return;
+  }
+
   if (item.kind == Kind::kPage || item.kind == Kind::kGroup)
   {
     const char* label =
@@ -388,6 +415,28 @@ void Menu::draw_item(gfx::ChunkCanvas& c, const Item& item)
   const settings::Info& info = settings::info(id);
   const uint8_t value = settings::get(id);
   const bool is_bool = info.type == settings::Type::kBool;
+  if (info.type == settings::Type::kSlider)
+  {
+    // Label and value on the first line; on the second a bar of one segment
+    // fewer than the steps, with `value` of them lit (none for the first).
+    // A tap's step is from where it falls across the bar.
+    const char* opt = info.options[value];
+    const int value_w = static_cast<int>(std::strlen(opt)) * 16;
+    c.text(x, r.y + 6, info.label, kText, fit_scale(info.label, inner_w - value_w - kPad));
+    c.text(r.right() - kPad, r.y + 6, opt, kAccent, 2, Align::kRight);
+    constexpr int kGap = 4;
+    const int n = std::max(1, info.option_count - 1);
+    const int seg_w = (inner_w - (n - 1) * kGap) / n;
+    for (int i = 0; i < n; ++i)
+    {
+      const Rect seg{x + i * (seg_w + kGap), r.y + 28, seg_w, 10};
+      if (i < value)
+        c.fill_rect(seg, kAccent);
+      else
+        c.rect(seg, kBorder);
+    }
+    return;
+  }
   const int label_w = is_bool ? inner_w - kBox - kPad : inner_w;
   c.text(x, r.y + 6, info.label, kText, fit_scale(info.label, label_w));
   const int vy = r.y + 26;

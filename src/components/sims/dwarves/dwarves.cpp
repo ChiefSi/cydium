@@ -1,4 +1,4 @@
-#include "walkers.h"
+#include "dwarves.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -6,7 +6,7 @@
 #include "art.h"
 #include "gfx/canvas.h"
 
-namespace walkers
+namespace dwarves
 {
 namespace
 {
@@ -27,7 +27,8 @@ constexpr uint32_t kTakeoverMs = 20000;  // the user has control until this long
 constexpr uint32_t kStuckMs = 60000;     // all out and nothing saved or lost
 constexpr uint32_t kMaxLevelTicks = 8 * 60 * kTicksPerSecond;
 constexpr int kPickRadius = 12;
-constexpr int kGravity = 2;  // particles, 1/16 px per tick per tick
+constexpr int kGravity = 2;        // particles, 1/16 px per tick per tick
+constexpr int kLavaFlowTicks = 3;  // logic ticks per step of the lava colour cycle
 
 Rect panel_rect(int w, int play_h, int h)
 {
@@ -37,7 +38,7 @@ Rect panel_rect(int w, int play_h, int h)
 
 }  // namespace
 
-bool Walkers::begin(sim::Context& ctx)
+bool Dwarves::begin(sim::Context& ctx)
 {
   art::setup_palette(ctx.surface.palette());
   reserved_ = ctx.surface.reserved();
@@ -46,7 +47,7 @@ bool Walkers::begin(sim::Context& ctx)
   return true;
 }
 
-void Walkers::layout(sim::Context& ctx)
+void Dwarves::layout(sim::Context& ctx)
 {
   const int w = ctx.surface.width();
   const int h = ctx.surface.height();
@@ -74,7 +75,7 @@ void Walkers::layout(sim::Context& ctx)
   status_key_ = ~0u;
 }
 
-void Walkers::new_level(sim::Context& ctx, bool retry)
+void Dwarves::new_level(sim::Context& ctx, bool retry)
 {
   sim::Surface& s = ctx.surface;
   terrain_.attach(s.bg(), play_h_);
@@ -82,7 +83,7 @@ void Walkers::new_level(sim::Context& ctx, bool retry)
   if (retry)
   {
     ++attempt_;
-    generate(seed_, terrain_, avoid, &level_);
+    generate(seed_, terrain_, avoid, &level_, options_);
   }
   else
   {
@@ -95,14 +96,14 @@ void Walkers::new_level(sim::Context& ctx, bool retry)
     for (uint32_t k = 0; k < 64 && !found; ++k)
     {
       seed_ = base + k * 7919u;
-      found = generate(seed_, terrain_, avoid, &level_) && verify(level_, terrain_);
+      found = generate(seed_, terrain_, avoid, &level_, options_) && verify(level_, terrain_);
     }
     for (uint32_t k = 0; !found && k < 1000; ++k)
     {
       seed_ = base + 0x10000u + k;
-      found = generate(seed_, terrain_, avoid, &level_);
+      found = generate(seed_, terrain_, avoid, &level_, options_);
     }
-    generate(seed_, terrain_, avoid, &level_);
+    generate(seed_, terrain_, avoid, &level_, options_);
   }
 
   gfx::Canvas bg(s.bg());
@@ -131,18 +132,18 @@ void Walkers::new_level(sim::Context& ctx, bool retry)
   phase_ = Phase::kIntro;
   phase_ms_ = 0;
   since_progress_ms_ = 0;
-  last_saved_ = last_lost_ = 0;
+  last_saved_ = last_lost_ = last_assigned_ = 0;
   status_key_ = ~0u;
   draw_bar(ctx);
   s.invalidate_all();
 }
 
-bool Walkers::user_active() const
+bool Dwarves::user_active() const
 {
   return since_touch_ms_ < kTakeoverMs;
 }
 
-void Walkers::draw_bar(sim::Context& ctx)
+void Dwarves::draw_bar(sim::Context& ctx)
 {
   sim::Surface& s = ctx.surface;
   gfx::Canvas c(s.bg());
@@ -172,7 +173,7 @@ void Walkers::draw_bar(sim::Context& ctx)
   s.invalidate(bar_);
 }
 
-void Walkers::draw_status(sim::Context& ctx)
+void Dwarves::draw_status(sim::Context& ctx)
 {
   gfx::Canvas c(ctx.surface.bg());
   const Rect row{buttons_[0].x, bar_.y + 2, buttons_[kSkillCount - 1].right() - buttons_[0].x, 9};
@@ -184,7 +185,7 @@ void Walkers::draw_status(sim::Context& ctx)
   c.text(row.right(), row.y, user_active() ? "YOU" : "AUTO", ix::kBarMuted, 1, Align::kRight);
 }
 
-int Walkers::button_at(int x, int y) const
+int Dwarves::button_at(int x, int y) const
 {
   for (int i = 0; i < kSkillCount; ++i)
     if (buttons_[i].contains(x, y))
@@ -192,15 +193,15 @@ int Walkers::button_at(int x, int y) const
   return -1;
 }
 
-int Walkers::walker_at(int x, int y, Skill s) const
+int Dwarves::dwarf_at(int x, int y, Skill s) const
 {
   int best = -1;
   int best_d = kPickRadius * kPickRadius + 1;
   for (int i = 0; i < world_.count(); ++i)
   {
-    const Walker& w = world_.walker(i);
+    const Dwarf& w = world_.dwarf(i);
     const int dx = w.x - x;
-    const int dy = w.y - kWalkerH / 2 - y;
+    const int dy = w.y - kDwarfH / 2 - y;
     const int d = dx * dx + dy * dy;
     if (d < best_d && world_.can_assign(i, s))
       best = i, best_d = d;
@@ -208,7 +209,13 @@ int Walkers::walker_at(int x, int y, Skill s) const
   return best;
 }
 
-void Walkers::tap(sim::Context& ctx, int x, int y)
+void Dwarves::action(sim::Context& ctx, int index)
+{
+  if (index == 0)
+    new_level(ctx, false);  // as after a win: a new, checked level
+}
+
+void Dwarves::tap(sim::Context& ctx, int x, int y)
 {
   since_touch_ms_ = 0;
   if (phase_ == Phase::kResult && !world_.won())
@@ -230,14 +237,14 @@ void Walkers::tap(sim::Context& ctx, int x, int y)
   if (phase_ == Phase::kPlaying && selected_ >= 0)
   {
     const Skill s = static_cast<Skill>(selected_);
-    const int i = walker_at(x, y, s);
+    const int i = dwarf_at(x, y, s);
     if (i >= 0)
       world_.assign(i, s);
   }
   draw_bar(ctx);
 }
 
-void Walkers::effects()
+void Dwarves::effects()
 {
   Effect e[World::kMaxEffects];
   const int n = world_.take_effects(e, World::kMaxEffects);
@@ -255,6 +262,9 @@ void Walkers::effects()
         break;
       case Effect::Kind::kSaved:
         count = 8, vy0 = -24;
+        break;
+      case Effect::Kind::kBurn:
+        count = 10, vy0 = -28;
         break;
       default:
         break;
@@ -279,7 +289,7 @@ void Walkers::effects()
   }
 }
 
-void Walkers::end_level(sim::Context& ctx)
+void Dwarves::end_level(sim::Context& ctx)
 {
   (void)ctx;
   phase_ = Phase::kResult;
@@ -287,7 +297,7 @@ void Walkers::end_level(sim::Context& ctx)
   selected_ = -1;
 }
 
-void Walkers::logic_tick(sim::Context& ctx)
+void Dwarves::logic_tick(sim::Context& ctx)
 {
   if (phase_ == Phase::kPlaying)
   {
@@ -304,10 +314,14 @@ void Walkers::logic_tick(sim::Context& ctx)
     }
     world_.tick();
     effects();
-    if (world_.saved() != last_saved_ || world_.lost() != last_lost_)
+    // Progress: a dwarf saved or lost, or a skill given (the autopilot or
+    // the user is still working the level).
+    if (world_.saved() != last_saved_ || world_.lost() != last_lost_ ||
+        world_.assigned() != last_assigned_)
     {
       last_saved_ = world_.saved();
       last_lost_ = world_.lost();
+      last_assigned_ = world_.assigned();
       since_progress_ms_ = 0;
     }
     if (world_.hatch_open() && !hatch_open_)
@@ -315,7 +329,8 @@ void Walkers::logic_tick(sim::Context& ctx)
       gfx::Canvas bg(ctx.surface.bg());
       const Rect h = art::hatch_rect(level_.hatch_x, level_.hatch_y + art::kSpriteH);
       for (int y = h.y; y < h.bottom() + 7; ++y)
-        bg.hline(h.x, y, h.w, terrain_.sky(y));
+        for (int x = h.x; x < h.right(); ++x)
+          bg.pixel(x, y, terrain_.backdrop(x, y));
       art::draw_hatch(bg, level_.hatch_x, level_.hatch_y + art::kSpriteH, true);
       ctx.surface.invalidate({h.x, h.y, h.w, h.h + 7});
       hatch_open_ = true;
@@ -324,6 +339,14 @@ void Walkers::logic_tick(sim::Context& ctx)
     if (world_.finished() || world_.hopeless() || world_.ticks() >= kMaxLevelTicks ||
         (all_out && since_progress_ms_ >= kStuckMs))
       end_level(ctx);
+  }
+
+  // Lava flows: step its colours and redraw just the areas holding it.
+  if (level_.lava_count > 0 && ++lava_ticks_ % kLavaFlowTicks == 0)
+  {
+    art::cycle_lava(ctx.surface.palette(), static_cast<int>(lava_ticks_ / kLavaFlowTicks));
+    for (int i = 0; i < level_.lava_count; ++i)
+      ctx.surface.invalidate(level_.lava[i].intersect({0, 0, ctx.surface.width(), play_h_}));
   }
 
   for (auto& p : particles_)
@@ -339,7 +362,7 @@ void Walkers::logic_tick(sim::Context& ctx)
   }
 }
 
-void Walkers::redraw_fg(sim::Context& ctx)
+void Dwarves::redraw_fg(sim::Context& ctx)
 {
   sim::Surface& s = ctx.surface;
   gfx::Canvas c(s.fg());
@@ -368,9 +391,9 @@ void Walkers::redraw_fg(sim::Context& ctx)
 
   for (int i = 0; i < world_.count(); ++i)
   {
-    const Walker& w = world_.walker(i);
+    const Dwarf& w = world_.dwarf(i);
     if (w.active())
-      add(art::draw_walker(c, w, world_.ticks()));
+      add(art::draw_dwarf(c, w, world_.ticks()));
   }
   for (const auto& p : particles_)
     if (p.life)
@@ -380,14 +403,14 @@ void Walkers::redraw_fg(sim::Context& ctx)
       add(r);
     }
 
-  // The autopilot's cursor, flying from the skill button to the walker.
+  // The autopilot's cursor, flying from the skill button to the dwarf.
   if (phase_ == Phase::kPlaying && !user_active() && pilot_.target() >= 0 && pilot_.selected() >= 0)
   {
     const Rect& b = buttons_[pilot_.selected()];
-    const Walker& w = world_.walker(pilot_.target());
+    const Dwarf& w = world_.dwarf(pilot_.target());
     const int f = pilot_.flight();
     const int x = b.x + b.w / 2 + (w.x - (b.x + b.w / 2)) * f / 256;
-    const int y = b.y + b.h / 2 + (w.y - kWalkerH / 2 - (b.y + b.h / 2)) * f / 256;
+    const int y = b.y + b.h / 2 + (w.y - kDwarfH / 2 - (b.y + b.h / 2)) * f / 256;
     add(art::draw_cursor(c, x, std::min(y, play_h_ - 8)));
   }
 
@@ -432,7 +455,7 @@ void Walkers::redraw_fg(sim::Context& ctx)
   }
 }
 
-void Walkers::step(sim::Context& ctx, uint32_t dt_ms)
+void Dwarves::step(sim::Context& ctx, uint32_t dt_ms)
 {
   since_touch_ms_ =
       since_touch_ms_ + dt_ms < since_touch_ms_ ? since_touch_ms_ : since_touch_ms_ + dt_ms;
@@ -453,7 +476,12 @@ void Walkers::step(sim::Context& ctx, uint32_t dt_ms)
         phase_ = Phase::kPlaying, phase_ms_ = 0;
       break;
     case Phase::kPlaying:
-      since_progress_ms_ += dt_ms;
+      // Stuck is counted from when the last dwarf is out, not from the
+      // start: the first dwarf home can take longer than kStuckMs.
+      if (world_.spawned() == world_.params().total)
+        since_progress_ms_ += dt_ms;
+      else
+        since_progress_ms_ = 0;
       break;
     case Phase::kResult:
       if (world_.won() && phase_ms_ >= kWonMs)
@@ -500,4 +528,4 @@ void Walkers::step(sim::Context& ctx, uint32_t dt_ms)
   }
 }
 
-}  // namespace walkers
+}  // namespace dwarves

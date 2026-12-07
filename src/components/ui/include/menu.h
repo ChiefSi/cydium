@@ -23,8 +23,10 @@ class Menu : public display::Overlay
  public:
   // Call after renderer.begin() and settings::init(). The Simulation page
   // lists the simulations in sims; choosing one sets settings::Id::kSimulation
-  // (the settings listener switches to it) and closes the menu.
-  void begin(display::Renderer& renderer, const sim::Manager& sims);
+  // (the settings listener switches to it) and closes the menu. The top page
+  // also lists the running simulation's actions; choosing one runs it and
+  // closes the menu.
+  void begin(display::Renderer& renderer, sim::Manager& sims);
 
   // Recomputes the layout for the current display size and icon position
   // setting, and repaints. Call after the orientation or icon setting changes.
@@ -73,6 +75,7 @@ class Menu : public display::Overlay
     kGroup,    // arg: group index
     kSetting,  // arg: settings::Id
     kSim,      // arg: simulation index
+    kAction,   // arg: action index of the running simulation
   };
 
   struct Item
@@ -97,7 +100,7 @@ class Menu : public display::Overlay
   void draw_item(gfx::ChunkCanvas& c, const Item& item);
 
   display::Renderer* renderer_ = nullptr;
-  const sim::Manager* sims_ = nullptr;
+  sim::Manager* sims_ = nullptr;
   Page page_ = Page::kClosed;
   int group_ = 0;
   uint32_t last_tap_ms_ = 0;
