@@ -32,6 +32,19 @@ isn't timing-accurate.
       it (speed and direction kept), splitting and popping; the touch's
       release arrives 100 ms after lifting.
 - [ ] Colliders: frame rate with many small balls (up to 64).
+- [ ] Events: the toast is readable and clear of the menu icon; random New
+      balls appear at the Events frequency; the menu's Events page.
+- [ ] Menu paging: More on the top page (5 rows in landscape) and on pages
+      that overflow.
+- [x] Sprite pipeline: first real use of cyd_add_sprite() in the firmware
+      build (Space's ships).
+- [ ] Panel tearing: no frame sync, so fast full-screen motion tears (worst
+      in portrait, where this panel refreshes across the screen). Try
+      `CONFIG_CYD_LCD_PCLK_MHZ=60` or `80` in sdkconfig.defaults (TFT pins are
+      on IO_MUX): a faster transfer narrows the tear; keep the fastest that
+      stays stable.
+- [ ] Space: the ships read at their size on the panel; planets' shading and
+      dithering; the four events; frame rate during a meteor shower.
 - [ ] Touch and display still behave normally after the emulator refactor
       (code moved into `display/orientation.cpp` and
       `touch/calibration.cpp`; the input task's core is now chosen in code).

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "sim/events.h"
 #include "sim/rng.h"
 #include "sim/surface.h"
 
@@ -22,6 +23,10 @@ struct Context
 {
   Surface& surface;
   Rng& rng;
+  // To trigger one of the simulation's own events by hand (e.g. from an
+  // on-screen button), so it goes the same way as a random one. Null when
+  // nothing schedules events (some tests).
+  EventScheduler* events = nullptr;
 };
 
 // One scene. Only the active simulation holds resources: the Manager calls
@@ -81,6 +86,27 @@ class Simulation
   {
     (void)ctx;
     (void)index;
+  }
+
+  // Events (simulations; games don't need them): what can happen now and
+  // then, started at random by the Manager's scheduler or triggered by hand.
+  virtual int event_count() const
+  {
+    return 0;
+  }
+  virtual const Event* events() const
+  {
+    return nullptr;
+  }
+  virtual void start_event(Context& ctx, int index)
+  {
+    (void)ctx;
+    (void)index;
+  }
+  // True while an event is still playing out; nothing else starts meanwhile.
+  virtual bool event_running() const
+  {
+    return false;
   }
 };
 

@@ -30,6 +30,10 @@ constexpr int kNavRowH = 40;  // category rows
 constexpr int kSetRowH = 48;  // setting rows: label line + value line
 constexpr int kSimRowH = 38;  // simulation rows: name + description
 constexpr int kBox = 20;      // checkbox size
+constexpr int kToastH = 28;
+constexpr int kEventButton = 28;  // the random event button's size
+constexpr int kEventSlack = 6;    // a press this far outside it still counts
+constexpr uint32_t kToastMs = 2500;
 
 constexpr uint16_t kPanelBg = gfx::rgb565_be(20, 24, 36);
 constexpr uint16_t kTitleBg = gfx::rgb565_be(36, 44, 64);
@@ -110,6 +114,15 @@ void Menu::relayout()
                    kIconSize + 2 * kIconOffset}
                   .intersect({0, 0, w, h});
 
+  // The random event button: bottom right, or bottom left if the icon is there.
+  event_button_ = {w - kMargin - kEventButton, h - kMargin - kEventButton, kEventButton,
+                   kEventButton};
+  if (event_button_.intersects(icon_hit_))
+    event_button_.x = kMargin;
+  event_hit_ = Rect{event_button_.x - kEventSlack, event_button_.y - kEventSlack,
+                    event_button_.w + 2 * kEventSlack, event_button_.h + 2 * kEventSlack}
+                   .intersect({0, 0, w, h});
+
   panel_ = {kMargin, kMargin, w - 2 * kMargin, h - 2 * kMargin};
   content_ = {panel_.x, panel_.y + kTitleH, panel_.w, panel_.h - kTitleH};
   build_items();
@@ -121,6 +134,7 @@ void Menu::open(Page page)
 {
   const bool was_open = is_open();
   page_ = page;
+  first_row_ = 0;
   build_items();
   // Opening dims the whole scene; page changes only touch the panel.
   if (was_open)
@@ -152,12 +166,20 @@ void Menu::build_items()
     add_item(Kind::kBack, 0, {panel_.x, panel_.y, kTitleH, kTitleH});
   add_item(Kind::kClose, 0, {panel_.right() - kTitleH, panel_.y, kTitleH, kTitleH});
 
-  int y = content_.y;
+  // The page's rows, then as many as fit from first_row_; if they don't all
+  // fit, a More row at the bottom pages through the rest.
+  struct Row
+  {
+    Kind kind;
+    int arg;
+    int h;
+  };
+  std::array<Row, kMaxRows> rows{};
+  int n = 0;
   auto row = [&](Kind kind, int arg, int h)
   {
-    if (y + h <= content_.bottom())  // rows that don't fit are left out
-      add_item(kind, arg, {content_.x, y, content_.w, h});
-    y += h;
+    if (n < kMaxRows)
+      rows[n++] = {kind, arg, h};
   };
 
   switch (page_)
@@ -166,13 +188,18 @@ void Menu::build_items()
       row(Kind::kPage, static_cast<int>(Page::kSimulation), kNavRowH);
       row(Kind::kPage, static_cast<int>(Page::kSettings), kNavRowH);
       row(Kind::kPage, static_cast<int>(Page::kAbout), kNavRowH);
+      if (sims_->event_count() > 0)
+        row(Kind::kPage, static_cast<int>(Page::kEvents), kNavRowH);
       for (int i = 0; i < sims_->action_count(); ++i)
         row(Kind::kAction, i, kNavRowH);
       break;
     case Page::kSimulation:
-      // TODO: page or scroll once there are more simulations than fit.
       for (int i = 0; i < sims_->count(); ++i)
         row(Kind::kSim, i, kSimRowH);
+      break;
+    case Page::kEvents:
+      for (int i = 0; i < sims_->event_count(); ++i)
+        row(Kind::kEvent, i, kNavRowH);
       break;
     case Page::kSettings:
       for (int g = 0; g < group_count_; ++g)
@@ -189,6 +216,26 @@ void Menu::build_items()
     default:
       break;
   }
+
+  int total = 0;
+  for (int i = 0; i < n; ++i)
+    total += rows[i].h;
+  const bool paged = total > content_.h;
+  int i = paged && first_row_ < n ? first_row_ : 0;
+  int y = content_.y;
+  for (; i < n; ++i)
+  {
+    const int room = paged ? content_.bottom() - kNavRowH : content_.bottom();
+    if (y + rows[i].h > room)
+      break;
+    add_item(rows[i].kind, rows[i].arg, {content_.x, y, content_.w, rows[i].h});
+    y += rows[i].h;
+  }
+  if (paged)
+  {
+    next_row_ = i < n ? i : 0;  // past the last row: back to the first
+    add_item(Kind::kMore, 0, {content_.x, content_.bottom() - kNavRowH, content_.w, kNavRowH});
+  }
 }
 
 const char* Menu::page_label(Page page)
@@ -199,6 +246,8 @@ const char* Menu::page_label(Page page)
       return "Simulation";
     case Page::kAbout:
       return "About";
+    case Page::kEvents:
+      return "Events";
     default:
       return "Settings";
   }
@@ -210,6 +259,7 @@ const char* Menu::title() const
   {
     case Page::kSimulation:
     case Page::kAbout:
+    case Page::kEvents:
     case Page::kSettings:
       return page_label(page_);
     case Page::kGroup:
@@ -224,6 +274,11 @@ bool Menu::tap(int x, int y, uint32_t now_ms)
   last_tap_ms_ = now_ms;
   if (!is_open())
   {
+    if (sims_->event_count() > 0 && event_hit_.contains(x, y))
+    {
+      sims_->trigger_random();  // starts at the next step, with its toast
+      return true;
+    }
     if (!icon_hit_.contains(x, y))
       return false;
     open(Page::kRoot);
@@ -279,6 +334,20 @@ bool Menu::tap(int x, int y, uint32_t now_ms)
         settings::set(settings::Id::kSimulation, static_cast<uint8_t>(it.arg));
         close();
         break;
+      case Kind::kEvent:
+      {
+        // Through the scheduler, like a random one; it starts once the menu
+        // has closed and the scene steps.
+        const int index = it.arg;
+        close();
+        sims_->trigger(index);
+        break;
+      }
+      case Kind::kMore:
+        first_row_ = next_row_;
+        build_items();
+        renderer_->invalidate(panel_);
+        break;
       case Kind::kAction:
       {
         const int index = it.arg;
@@ -305,6 +374,26 @@ void Menu::tick(uint32_t now_ms)
 {
   if (is_open() && kTimeoutMs > 0 && now_ms - last_tap_ms_ >= kTimeoutMs)
     close();
+  if (toast_ && static_cast<int32_t>(now_ms - toast_until_ms_) >= 0)
+  {
+    toast_ = nullptr;
+    renderer_->invalidate(toast_rect_);
+  }
+}
+
+void Menu::toast(const char* text, uint32_t now_ms)
+{
+  if (toast_)
+    renderer_->invalidate(toast_rect_);  // the old one goes
+  toast_ = text;
+  toast_until_ms_ = now_ms + kToastMs;
+  // Top centre, below the icon if they would overlap.
+  const int w = display::width();
+  const int tw = std::min(w - 2 * kMargin, static_cast<int>(std::strlen(text)) * 16 + 2 * kPad);
+  toast_rect_ = {(w - tw) / 2, kMargin, tw, kToastH};
+  if (toast_rect_.intersects(icon_hit_))
+    toast_rect_.y = icon_hit_.bottom() + 2;
+  renderer_->invalidate(toast_rect_);
 }
 
 void Menu::compose(gfx::ChunkCanvas& c)
@@ -317,6 +406,23 @@ void Menu::compose(gfx::ChunkCanvas& c)
   else
   {
     draw_icon(c);
+    if (sims_->event_count() > 0 && c.bounds().intersects(event_button_))
+    {
+      c.fill_rect(event_button_, kTitleBg);
+      c.rect(event_button_, kBorder);
+      // The font draws '?' in the left 6 columns and top 7 rows of its 8x8
+      // cell: shift it by half that slack (x2 at scale 2) to centre its ink.
+      c.text(event_button_.x + event_button_.w / 2 + 2,
+             event_button_.y + (kEventButton - 16) / 2 + 1, "?", kAccent, 2, Align::kCenter);
+    }
+    if (toast_ && c.bounds().intersects(toast_rect_))
+    {
+      c.fill_rect(toast_rect_, kTitleBg);
+      c.rect(toast_rect_, kBorder);
+      const int scale = fit_scale(toast_, toast_rect_.w - 2 * kPad);
+      c.text(toast_rect_.x + toast_rect_.w / 2, toast_rect_.y + (kToastH - 8 * scale) / 2, toast_,
+             kText, scale, Align::kCenter);
+    }
   }
 }
 
@@ -393,9 +499,18 @@ void Menu::draw_item(gfx::ChunkCanvas& c, const Item& item)
     return;
   }
 
-  if (item.kind == Kind::kAction)
+  if (item.kind == Kind::kMore)
   {
-    const char* label = sims_->action_name(item.arg);
+    const int ty = r.y + (r.h - 16) / 2;
+    c.text(x, ty, "More", kMuted, 2);
+    c.text(r.right() - kPad, ty, ">", kMuted, 2, Align::kRight);
+    return;
+  }
+
+  if (item.kind == Kind::kAction || item.kind == Kind::kEvent)
+  {
+    const char* label =
+        item.kind == Kind::kAction ? sims_->action_name(item.arg) : sims_->event_name(item.arg);
     c.text(x, r.y + (r.h - 16) / 2, label, kAccent, fit_scale(label, inner_w));
     return;
   }

@@ -1,4 +1,4 @@
-"""Tests for src/components/ui/tools/png2rgb565.py (run by `./build.sh --test`)."""
+"""Tests for src/tools/png2rgb565.py (run by `./build.sh --test`)."""
 
 import os
 import struct
@@ -8,7 +8,7 @@ import unittest
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TOOLS = os.path.join(HERE, "..", "components", "ui", "tools")
+TOOLS = os.path.join(HERE, "..", "tools")
 sys.path.insert(0, TOOLS)
 
 import png2rgb565 as p  # noqa: E402

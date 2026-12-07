@@ -17,7 +17,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
 
     idf_build_get_property(python PYTHON)
     set(icon_header "${CMAKE_CURRENT_BINARY_DIR}/menu_icon.h")
-    set(converter "${COMPONENT_DIR}/tools/png2rgb565.py")
+    set(converter "${COMPONENT_DIR}/../../tools/png2rgb565.py")
     add_custom_command(
         OUTPUT "${icon_header}"
         COMMAND "${python}" "${converter}" --size ${CONFIG_CYD_MENU_ICON_SIZE}

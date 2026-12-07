@@ -26,6 +26,8 @@ enum class Id : uint8_t
   kDwarvesLava,      // slider: Amount of lava in Dwarves levels
   kDwarvesWalls,     // slider: Amount of walls in Dwarves levels
   kDwarvesContrast,  // slider: 0..4, how much granite stands out from dirt
+  kEvents,           // slider: how often simulations' random events happen (Off..High)
+  kEventToasts,      // bool: show an event's name when it starts
   kCount,
 };
 

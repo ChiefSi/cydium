@@ -9,7 +9,8 @@ Usage: make_menu_icon.py [output.png]
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# The shared PNG code is in src/tools.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tools"))
 from png2rgb565 import encode_png  # noqa: E402
 
 SIZE = 64

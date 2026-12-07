@@ -242,19 +242,52 @@ void test_colliders_grab_by_touch()
   m.step(33);
   m.touch(sim::Touch::kUp, 120, 160);
   TEST_ASSERT_EQUAL(-1, c.field().held());
-  // The + button adds a ball, and doesn't grab one.
+  // A random event (the menu's button): its only one, New ball.
   const int before = c.field().alive();
-  const gfx::Rect& b = c.button();
-  TEST_ASSERT_TRUE(b.w > 0 && b.right() <= 240 && b.bottom() <= 320);
-  m.tap(b.x + b.w / 2, b.y + b.h / 2);
+  m.trigger_random();
+  m.step(33);  // events start at the next step
   TEST_ASSERT_EQUAL(before + 1, c.field().alive());
-  TEST_ASSERT_EQUAL(-1, c.field().held());
+  TEST_ASSERT_EQUAL_STRING("New ball", m.take_started_event());
+  TEST_ASSERT_NULL(m.take_started_event());
 }
 
 void test_space_runs()
 {
   space::Space sp;
+  TEST_ASSERT_EQUAL(6, sp.event_count());
   exercise(sp);
+}
+
+void test_space_ships_and_events()
+{
+  FakeSurface s;
+  sim::Manager m(s, 11);
+  space::Space sp;
+  m.add(sp);
+  TEST_ASSERT_TRUE(m.select(0));
+  m.set_event_frequency(sim::Frequency::kOff);
+  const float x0 = sp.planet_x(1);
+  for (int i = 0; i < 400; ++i)  // ~13 s: ships cross by themselves
+    m.step(33);
+  TEST_ASSERT_TRUE(sp.ships() > 0);
+  TEST_ASSERT_TRUE(sp.planet_x(1) < x0 - 2.0f);  // the planets drift left
+  TEST_ASSERT_FALSE(sp.planet_broken(0) || sp.planet_broken(1));
+
+  TEST_ASSERT_TRUE(sp.deep_count() >= 1);  // a galaxy or a cluster or two
+
+  // Each event runs, then ends.
+  for (int e = 0; e < sp.event_count(); ++e)
+  {
+    m.trigger(e);
+    m.step(33);
+    TEST_ASSERT_EQUAL_STRING(m.event_name(e), m.take_started_event());
+    TEST_ASSERT_TRUE(sp.event_running());
+    for (int i = 0; i < 2000 && sp.event_running(); ++i)  // up to ~66 s
+      m.step(33);
+    TEST_ASSERT_FALSE(sp.event_running());
+  }
+  // The planet killer left a cloud of debris.
+  TEST_ASSERT_TRUE(sp.planet_broken(0) || sp.planet_broken(1));
 }
 
 void test_dwarves_runs()
@@ -264,15 +297,140 @@ void test_dwarves_runs()
   exercise(w);
 }
 
+// --- Events ---------------------------------------------------------------
+
+constexpr sim::Event kTwo[] = {
+    {"Rare", 30, 1},
+    {"Common", 0, 3},
+};
+
+void test_events_off_only_by_hand()
+{
+  sim::Rng rng(1);
+  sim::EventScheduler s;
+  s.reset(2, rng);
+  s.set_frequency(sim::Frequency::kOff, rng);
+  for (int t = 0; t < 600 * 20; ++t)  // 10 minutes in 50 ms steps
+    TEST_ASSERT_EQUAL(-1, s.tick(50, kTwo, 2, false, rng));
+  s.trigger(0);
+  TEST_ASSERT_EQUAL(0, s.tick(50, kTwo, 2, false, rng));
+  TEST_ASSERT_EQUAL(-1, s.tick(50, kTwo, 2, false, rng));  // once
+  s.trigger(5);                                            // no such event: ignored
+  TEST_ASSERT_EQUAL(-1, s.tick(50, kTwo, 2, false, rng));
+}
+
+void test_events_rate_gap_and_weights()
+{
+  sim::Rng rng(2);
+  sim::EventScheduler s;
+  s.reset(2, rng);
+  s.set_frequency(sim::Frequency::kHigh, rng);
+  int count[2] = {};
+  int last_rare_ms = -1000000;
+  constexpr int kMs = 60 * 60 * 1000;  // an hour
+  for (int t = 0; t < kMs; t += 50)
+  {
+    const int e = s.tick(50, kTwo, 2, false, rng);
+    if (e < 0)
+      continue;
+    ++count[e];
+    if (e == 0)
+    {
+      TEST_ASSERT_TRUE(t - last_rare_ms >= 30000);  // its minimum gap
+      last_rare_ms = t;
+    }
+  }
+  // About one every 15 s at High (half to one and a half times that).
+  const int total = count[0] + count[1];
+  TEST_ASSERT_TRUE(total > 150 && total < 400);
+  TEST_ASSERT_TRUE(count[1] > count[0] * 2);  // weight 3 against 1
+}
+
+void test_events_random_by_hand()
+{
+  sim::Rng rng(5);
+  sim::EventScheduler s;
+  s.reset(2, rng);
+  s.set_frequency(sim::Frequency::kOff, rng);
+  int count[2] = {};
+  for (int i = 0; i < 400; ++i)  // gaps ignored: every trigger starts one
+  {
+    s.trigger_random();
+    const int e = s.tick(50, kTwo, 2, false, rng);
+    TEST_ASSERT_TRUE(e == 0 || e == 1);
+    ++count[e];
+  }
+  TEST_ASSERT_TRUE(count[1] > count[0] * 2);  // by weight, 3 to 1
+  s.trigger_random();
+  TEST_ASSERT_EQUAL(-1, s.tick(50, kTwo, 2, true, rng));  // waits while one runs
+  TEST_ASSERT_TRUE(s.tick(50, kTwo, 2, false, rng) >= 0);
+}
+
+void test_events_one_at_a_time()
+{
+  sim::Rng rng(3);
+  sim::EventScheduler s;
+  s.reset(2, rng);
+  s.trigger(1);
+  for (int t = 0; t < 100; ++t)  // still running: it waits, and nothing random starts
+    TEST_ASSERT_EQUAL(-1, s.tick(1000, kTwo, 2, true, rng));
+  TEST_ASSERT_EQUAL(1, s.tick(50, kTwo, 2, false, rng));
+}
+
+class Eventful : public Probe
+{
+ public:
+  int event_count() const override
+  {
+    return 2;
+  }
+  const sim::Event* events() const override
+  {
+    return kTwo;
+  }
+  void start_event(sim::Context&, int index) override
+  {
+    last_event = index;
+    ++started;
+  }
+  int last_event = -1;
+  int started = 0;
+};
+
+void test_manager_runs_events()
+{
+  FakeSurface s;
+  sim::Manager m(s, 4);
+  Eventful e;
+  m.add(e);
+  TEST_ASSERT_TRUE(m.select(0));
+  TEST_ASSERT_EQUAL(2, m.event_count());
+  TEST_ASSERT_EQUAL_STRING("Common", m.event_name(1));
+  m.trigger(1);
+  m.step(33);
+  TEST_ASSERT_EQUAL(1, e.last_event);
+  TEST_ASSERT_EQUAL_STRING("Common", m.take_started_event());
+  m.set_event_frequency(sim::Frequency::kHigh);
+  for (int i = 0; i < 2000; ++i)  // about a minute: random ones start too
+    m.step(33);
+  TEST_ASSERT_TRUE(e.started > 1);
+}
+
 }  // namespace
 
 void run_sim_tests()
 {
+  RUN_TEST(test_events_off_only_by_hand);
+  RUN_TEST(test_events_rate_gap_and_weights);
+  RUN_TEST(test_events_random_by_hand);
+  RUN_TEST(test_events_one_at_a_time);
+  RUN_TEST(test_manager_runs_events);
   RUN_TEST(test_rng_is_repeatable_and_in_range);
   RUN_TEST(test_manager_switches_simulations);
   RUN_TEST(test_manager_handles_failed_begin);
   RUN_TEST(test_colliders_runs);
   RUN_TEST(test_colliders_grab_by_touch);
   RUN_TEST(test_space_runs);
+  RUN_TEST(test_space_ships_and_events);
   RUN_TEST(test_dwarves_runs);
 }

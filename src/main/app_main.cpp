@@ -144,6 +144,9 @@ void on_setting_changed(settings::Id id, uint8_t value, void*)
     case settings::Id::kDwarvesContrast:
       s_dwarves.set_contrast(value);
       break;
+    case settings::Id::kEvents:
+      s_sims.set_event_frequency(static_cast<sim::Frequency>(value));
+      break;
     default:
       break;
   }
@@ -238,6 +241,7 @@ extern "C" void app_main()
   s_dwarves.set_lava(static_cast<dwarves::Amount>(settings::get(settings::Id::kDwarvesLava)));
   s_dwarves.set_walls(static_cast<dwarves::Amount>(settings::get(settings::Id::kDwarvesWalls)));
   s_dwarves.set_contrast(settings::get(settings::Id::kDwarvesContrast));
+  s_sims.set_event_frequency(static_cast<sim::Frequency>(settings::get(settings::Id::kEvents)));
   s_menu.begin(s_renderer, s_sims);  // first: simulations keep clear of the icon
   select_simulation(settings::get(settings::Id::kSimulation));
   settings::set_listener(on_setting_changed, nullptr);
@@ -288,6 +292,12 @@ extern "C" void app_main()
 
     s_sims.step(ms - last_ms);
     last_ms = ms;
+    if (const char* event = s_sims.take_started_event())
+    {
+      ESP_LOGI(kTag, "event: %s", event);
+      if (settings::get_bool(settings::Id::kEventToasts))
+        s_menu.toast(event, ms);
+    }
     chunks += s_renderer.present();
     ++frames;
 
