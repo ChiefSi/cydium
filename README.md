@@ -65,6 +65,36 @@ extras:
    The board then appears in WSL as `/dev/ttyUSB0`. Use
    `usbipd detach --busid 2-3` to hand it back to Windows.
 
+### Optional: Windows without WSL
+
+`build.sh` also runs natively from **Git Bash**, with **Podman Desktop** (or
+Docker Desktop) as the container engine. Both use a WSL2 virtual machine
+behind the scenes, but no Linux distribution or usbipd is needed: the board
+is flashed through its Windows COM port.
+
+1. Install [Git for Windows](https://git-scm.com/download/win),
+   [Podman Desktop](https://podman-desktop.io/) (let it create and start a
+   Podman machine) and Python ≥ 3.10.
+2. Plug in the board and find its port in Device Manager under *Ports (COM &
+   LPT)*, e.g. `USB-SERIAL CH340 (COM4)`. If it's missing, install WCH's
+   CH340 driver.
+3. In **Git Bash** (in PowerShell, `bash` starts WSL instead):
+
+   ```
+   git clone git@github.com:ChiefSi/cydium.git
+   cd cydium
+   python -m venv .venv
+   .venv/Scripts/pip install esptool pyserial
+   ./build.sh --flash --console --port COM4
+   ```
+
+There is no default port on Windows, so give `--port` or set `PORT`. If
+flashing fails with `Wrong boot mode detected`, add `--manual-boot` (see
+[Flash and console](#flash-and-console)). The
+emulator is a Linux program: run it from any WSL distribution with
+`wsl build/cydium/emulator/cydium-emulator`. Keep line endings LF:
+`.gitattributes` does this for a fresh clone.
+
 ## Quick start
 
 ```
@@ -143,6 +173,18 @@ engine's `build` command (e.g. `./build.sh --no-cache`).
 `--no-build` is given, which uses the existing output in `build/<target>/`. The port defaults to `/dev/ttyUSB0`
 (or `$PORT`), and the baud rate to 115200 (or `$BAUD`): some CH340 USB chips
 on these boards fail at higher rates.
+
+esptool normally resets the board into download mode through the serial
+port's DTR and RTS lines. On some boards this fails, at least from Windows,
+with `Wrong boot mode detected (0x13)`. Add `--manual-boot` and press the
+buttons when asked: hold **BOOT**, press and release **RST**, release
+**BOOT**, then press Enter. Press RST afterwards if the board doesn't start.
+The ESP32 can't enter download mode from its own firmware, so the buttons
+are the only way in.
+
+```
+./build.sh --no-build --flash --manual-boot --port COM5
+```
 
 To flash by hand, run esptool from the output folder so the relative paths
 in `flash_args` resolve:
