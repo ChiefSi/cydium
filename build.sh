@@ -283,7 +283,7 @@ export_stage()
 if ((TEST)); then
   echo "Running host unit tests (src/test)"
   # A cached result means src/ is unchanged since the tests last passed.
-  engine build --target test"${engine_common[@]}" \
+  engine build --target test "${engine_common[@]}" \
     ${engine_args[@]+"${engine_args[@]}"} -f "$CONTAINERFILE" "$CONTEXT"
   echo "Host unit tests passed"
 fi
