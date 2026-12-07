@@ -5,21 +5,21 @@
 
 #include "sim/simulation.h"
 
-namespace starfield
+namespace space
 {
 
-// Parallax starfield drifting right to left in three depth layers. A tap
-// toggles warp speed.
-class Starfield : public sim::Simulation
+// Space: a parallax starfield drifting right to left in three depth layers,
+// on a plain dark sky. A tap toggles warp speed.
+class Space : public sim::Simulation
 {
  public:
   const char* name() const override
   {
-    return "Starfield";
+    return "Space";
   }
   const char* description() const override
   {
-    return "Parallax stars; tap for warp";
+    return "Drifting stars; tap for warp";
   }
 
   bool begin(sim::Context& ctx) override;
@@ -43,4 +43,4 @@ class Starfield : public sim::Simulation
   bool warp_ = false;
 };
 
-}  // namespace starfield
+}  // namespace space

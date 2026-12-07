@@ -1,7 +1,7 @@
 # Project Plan: Multi-Simulation Display for the CYD
 
 Status (2026-11-20): Phases 1 and 2 are done. Phase 3 has started (the
-`sim` framework with two demo scenes, Bounce and Starfield, chosen from the
+`sim` framework with two demo scenes, Colliders and Space, chosen from the
 menu) and so has Phase 4 (the menu with Simulation, About and display
 settings). Dwarves (Phase 7) is in, ahead of the rest. Deviations from this
 plan so far:
