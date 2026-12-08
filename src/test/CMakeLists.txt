@@ -23,13 +23,17 @@ add_executable(host_tests
     test_sim.cpp
     test_dwarves.cpp
     test_colliders.cpp
+    test_iso.cpp
     "${components}/gfx/font8x8.cpp"
     "${components}/gfx/layer.cpp"
+    "${components}/iso/daylight.cpp"
+    "${components}/iso/draw.cpp"
     "${components}/sim/events.cpp"
     "${components}/sim/manager.cpp"
     "${components}/sims/aquarium/aquarium.cpp"
     "${components}/sims/colliders/colliders.cpp"
     "${components}/sims/colliders/field.cpp"
+    "${components}/sims/countryside/countryside.cpp"
     "${components}/sims/space/space.cpp"
     "${components}/sims/dwarves/art.cpp"
     "${components}/sims/dwarves/autopilot.cpp"
@@ -39,10 +43,12 @@ add_executable(host_tests
     "${components}/sims/dwarves/world.cpp")
 target_include_directories(host_tests PRIVATE
     "${components}/gfx/include"
+    "${components}/iso/include"
     "${components}/touch/include"
     "${components}/sim/include"
     "${components}/sims/aquarium/include"
     "${components}/sims/colliders/include"
+    "${components}/sims/countryside/include"
     "${components}/sims/space/include"
     "${components}/sims/dwarves/include")
 target_compile_options(host_tests PRIVATE -Wall -Wextra -Werror)

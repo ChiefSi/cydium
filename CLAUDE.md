@@ -35,8 +35,9 @@ paths are relative to `src/`. `README.md` covers setup, build and flashing.
   `clang-format -i` (`.venv/bin/pip install clang-format` if missing).
 - One component per directory in `src/components/`, one C++ `namespace` per
   component, `kConstant` naming, `REQUIRES` kept minimal.
-- `gfx`, `buildinfo`, `touch_map.h`, `sim` and `sims/*` must stay hardware-free (no IDF driver or
-  `esp_lcd` headers) so they build and run unit tests on the host.
+- `gfx`, `iso`, `buildinfo`, `touch_map.h`, `sim` and `sims/*` must stay
+  hardware-free (no IDF driver or `esp_lcd` headers) so they build and run
+  unit tests on the host.
 - Memory: no PSRAM. No single allocation above ~100 KB, and none in the
   render loop. Allocate at `begin()` or boot, never per frame.
 - Colours are RGB565 stored byte-swapped (big-endian) for the ILI9341.
