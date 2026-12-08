@@ -41,6 +41,9 @@ isn't timing-accurate.
 - [ ] Aquarium: the creatures read at double size; the kelp reads green;
       the three foods tell apart; water bands, light beams and sand on the
       panel; frame rate with everything moving.
+- [ ] Countryside: the terrain colours and field rows on the panel; the
+      sheep and tractor read at this size; the day/night steps (each a
+      whole-screen redraw) at dusk and dawn.
 - [ ] Panel tearing: no frame sync, so fast full-screen motion tears (worst
       in portrait, where this panel refreshes across the screen). Try
       `CONFIG_CYD_LCD_PCLK_MHZ=60` or `80` in sdkconfig.defaults (TFT pins are

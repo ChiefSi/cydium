@@ -1,10 +1,11 @@
 # Project Plan: Multi-Scene Display for the CYD
 
 Status (2026-12-07): the renderer, the scene framework, the menu and settings
-are done, and four scenes run: **Dwarves** (a game), **Colliders**,
-**Space** and **Aquarium** (simulations). Phase 1 of the roadmap below
-(shared foundations: events, menu paging, sprite pipeline) is in, and Phase
-2 has Space and a first Aquarium; next is the traffic junction.
+are done, and five scenes run: **Dwarves** (a game), **Colliders**,
+**Space**, **Aquarium** and **Countryside** (simulations). Phase 1 of the
+roadmap below (shared foundations: events, menu paging, sprite pipeline) is
+in; Phase 2 has Space and a first Aquarium, with the traffic junction still
+to do; and Phase 4's `iso` component is in, with a first Countryside on it.
 
 ## Overview
 
@@ -27,7 +28,7 @@ There are two kinds of scene:
 | Space | simulation | parallax stars, seven kinds of drifting planet, galaxies and clusters, nine kinds of ship, six events |
 | Aquarium | simulation | 11 kinds of sea life coming and going, kelp, bubbles, three foods, three events |
 | Traffic junction | simulation | to do |
-| Countryside (isometric) | simulation | to do |
+| Countryside (isometric) | simulation | first version: river, farm, fields, tractor, sheep, day and night; no events yet |
 | Cityscape (isometric) | simulation | to do |
 
 ## Requirements
@@ -289,11 +290,35 @@ changes a light.
 
 ### Isometric (simulations)
 
-- A shared `iso` component: 2:1 diamond tiles drawn back to front (32×16 px
-  tiles give about 8×20 visible in portrait), static terrain on the
-  background layer, moving sprites on the foreground, and day/night tinting
-  by blending the palette, driven by the clock.
-- **Countryside:** fields, river, trees, tractor, animals.
+- The shared `iso` component (hardware-free, host-tested):
+  - `Projection`: world (u, v, z) in tiles to the screen and back; 32×16
+    tiles, 8 px per step of height; depth is u + v.
+  - `Map` (up to 32×32 tiles, each a kind and a height) and
+    `draw_terrain()`, which draws it back to front, each tile's top and the
+    sides where the ground in front is lower, colouring every pixel through
+    the scene's `Terrain` (so tops can carry field rows, ripples, flowers).
+  - `fill_poly()` / `fill_shaded()`: convex polygons that tile without gaps
+    or overlaps; `box()` and `roof()` for buildings and vehicles built from
+    boxes.
+  - `Props`: static things (trees, houses) kept back to front and drawn
+    once on the background layer; anything moving is drawn on the
+    foreground, and `cover()` draws again over it the props in front of it,
+    so it can pass behind them.
+  - `Daylight`: the palette tinted for the time of day (darker and bluer at
+    night, warmer at dawn and dusk), with glowing colours (lit windows) that
+    fade to their night colour instead. It steps every 10 minutes of
+    twilight, each step a whole-screen redraw.
+  - A square map must be about 28 tiles across to cover the screen in
+    either orientation, but the screen only shows a band along its diagonal
+    (u − v within about ±7 in portrait, ±10 in landscape): lay scenes out
+    along it.
+- **Countryside** (first version): a river with banks across the top,
+  meadow beyond it, a farmhouse and a barn in their yard in the middle, a
+  track out past a low hill, three fields (wheat, green crops, ploughed
+  earth) and trees. A tractor works a field row by row by day; six sheep
+  wander and graze, and come to grass that is tapped. A day passes in 12
+  minutes (until the clock drives it), and the farmhouse windows light up
+  at night. Next: events (harvest, storm, hot-air balloon, season change).
 - **Cityscape:** buildings, roads with cars, windows lit at night.
 
 ### Assets
@@ -331,7 +356,8 @@ Each step ships on its own.
 2. **Simulations:** Space and Aquarium (first versions done), then
    Traffic junction; each with touch, events and tests.
 3. **Clock:** time sync, overlay, day/night tint.
-4. **Isometric:** the `iso` component, then Countryside and Cityscape.
+4. **Isometric:** the `iso` component (done) and a first Countryside; then
+   Countryside's events and Cityscape.
 5. **SD card:** settings override, assets, screenshots.
 
 Any time: display settings (backlight level, saturation, auto-brightness from

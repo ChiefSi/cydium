@@ -247,6 +247,11 @@ Simulation page and restored at boot:
   kinds it likes. Events: **Feeding** (all three kinds), **Shark pass**
   (the swimmers keep out of a danger zone ahead of it, and the pufferfish
   blows up) and **Plankton bloom**.
+- **Countryside:** farmland seen isometrically: a river across the top, a
+  farmhouse and a barn in the middle, fields of wheat, green crops and
+  ploughed earth, a low hill and trees. A tractor works a field by day and
+  sheep graze; a tap on the grass calls the sheep over. A day passes in 12
+  minutes: dusk, night (the farmhouse windows lit) and dawn.
 - **Dwarves:** small dwarves drop from a hatch and have to reach the door.
   Each level is generated at random, in a cave (a dark, textured rock wall
   behind) of rough dirt floors with

@@ -3,6 +3,7 @@
 
 #include "aquarium.h"
 #include "colliders.h"
+#include "countryside.h"
 #include "dwarves.h"
 #include "gfx.h"
 #include "sim.h"
@@ -311,6 +312,46 @@ void test_aquarium_fish_and_events()
   TEST_ASSERT_TRUE(a.creatures() > 0);
 }
 
+void test_countryside_runs()
+{
+  countryside::Countryside c;
+  TEST_ASSERT_EQUAL(0, c.event_count());
+  exercise(c);
+}
+
+void test_countryside_day_and_night()
+{
+  FakeSurface s;
+  sim::Manager m(s, 9);
+  countryside::Countryside c;
+  m.add(c);
+  TEST_ASSERT_TRUE(m.select(0));
+  TEST_ASSERT_EQUAL(9 * 60, c.minute());
+  TEST_ASSERT_TRUE(c.props() > 10);
+  const uint16_t day = s.palette()[1];
+
+  // By day the tractor works its field; the sheep keep to the grass.
+  const float u = c.tractor_u();
+  for (int i = 0; i < 300; ++i)
+  {
+    m.step(33);
+    TEST_ASSERT_TRUE(c.sheep_on_grass());
+  }
+  TEST_ASSERT_TRUE(c.tractor_u() != u);
+
+  // Evening comes: the palette darkens; at night the tractor stops.
+  while (c.minute() < 22 * 60)
+  {
+    m.step(100);
+    TEST_ASSERT_TRUE(c.sheep_on_grass());
+  }
+  TEST_ASSERT_TRUE(s.palette()[1] != day);
+  const float parked = c.tractor_u();
+  for (int i = 0; i < 100; ++i)
+    m.step(100);
+  TEST_ASSERT_EQUAL_FLOAT(parked, c.tractor_u());
+}
+
 void test_space_runs()
 {
   space::Space sp;
@@ -492,6 +533,8 @@ void run_sim_tests()
   RUN_TEST(test_colliders_grab_by_touch);
   RUN_TEST(test_aquarium_runs);
   RUN_TEST(test_aquarium_fish_and_events);
+  RUN_TEST(test_countryside_runs);
+  RUN_TEST(test_countryside_day_and_night);
   RUN_TEST(test_space_runs);
   RUN_TEST(test_space_ships_and_events);
   RUN_TEST(test_dwarves_runs);
